@@ -1,0 +1,13 @@
+{
+  "name": "dart-schreiber",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Punktezähler für Steeldart in einer HTML-Datei",
+  "scripts": {
+    "test": "node --test tests/engine.test.js",
+    "e2e": "node --test tests/e2e.test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
