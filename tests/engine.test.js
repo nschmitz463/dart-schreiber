@@ -1,0 +1,414 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Engine: E, Bot } = require('./load.js');
+
+const CFG = { start: 501, in: 'S', out: 'D', format: 'first', legs: 3, sets: 0 };
+const game = (cfg = {}, n = 1, mode = 'x01', players) =>
+  E.newGame({ id: 'g', at: 0, mode, cfg: { ...CFG, ...cfg }, players: players || Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i })) });
+const sum = (g, ...list) => list.forEach(s => E.push(g, { k: 'v', v: typeof s === 'number' ? { s } : s }));
+const darts = (g, ...list) => list.forEach(c => E.push(g, { k: 'd', c }));
+const at = (rest, cfg) => game({ start: rest, ...cfg });
+
+/* ---------- Abnahmetest ---------- */
+
+test('501 mit 180, 180, 141: Leg mit 9 Darts, Average 167,00', () => {
+  const g = game();
+  sum(g, 180, 180, { s: 141, n: 3, d: 1 });
+  const S = E.replay(g), t = E.stats(S)[0];
+  assert.equal(S.p[0].legs, 1);
+  assert.equal(t.darts, 9);
+  assert.equal(E.average(t).toFixed(2), '167.00');
+  assert.deepEqual(t.best, { darts: 9, start: 501 });
+  assert.equal(t.hf, 141);
+  assert.equal(t.c180, 2);
+  assert.equal(E.checkRate(t), 100);
+});
+
+test('Rest 32, Aufnahme 31 bei Double Out: Bust, Rest bleibt 32', () => {
+  const g = at(32);
+  sum(g, 31);
+  const S = E.replay(g);
+  assert.equal(S.rows[0].bust, true);
+  assert.equal(S.p[0].rest, 32);
+  assert.equal(S.rows[0].scored, 0);
+  assert.equal(S.p[0].darts, 3);
+});
+
+test('Rest 40, Einzeldart 20, dann D10: gewonnen', () => {
+  const g = at(40, { legs: 1 });
+  darts(g, 'S20', 'D10');
+  const S = E.replay(g);
+  assert.equal(S.over, true);
+  assert.equal(S.winner, 0);
+  assert.equal(S.rows[0].n, 2);
+});
+
+test('Rest 20, Einzeldart 20 bei Double Out: Bust', () => {
+  const g = at(20);
+  darts(g, 'S20');
+  const S = E.replay(g);
+  assert.equal(S.rows[0].bust, true);
+  assert.equal(S.p[0].rest, 20);
+});
+
+test('Aufnahme 179 und andere unmögliche Summen werden abgelehnt', () => {
+  for (const s of [163, 166, 169, 172, 173, 175, 176, 178, 179, 181, 200]) assert.ok(E.checkSum(501, true, CFG, s), String(s));
+  for (const s of [0, 1, 180, 177, 174, 171, 170, 168, 167]) assert.equal(E.checkSum(501, true, CFG, s), null, String(s));
+});
+
+test('Rest 169: kein Finish, dafür Stellwurf', () => {
+  assert.equal(E.canFinish(169, 3, 'D'), false);
+  const s = E.suggest(169, 3, 'D');
+  assert.equal(s.kind, 'setup');
+  assert.deepEqual(s.route, ['T20', 'T20', 'S9']);
+  assert.equal(s.leaves, 40);
+});
+
+test('Undo nach gewonnenem Leg stellt Rest, Legs, Startspieler und Statistik wieder her', () => {
+  const g = game({}, 2);
+  sum(g, 180, 60, 180, 60);
+  const before = E.replay(g), stat = JSON.stringify(E.stats(before));
+  sum(g, { s: 141, n: 3, d: 1 });
+  let S = E.replay(g);
+  assert.equal(S.p[0].legs, 1);
+  assert.equal(S.starter, 1);
+  assert.equal(S.active, 1);
+  assert.equal(S.p[0].rest, 501);
+  sum(g, 100);
+  E.undo(g); E.undo(g);
+  S = E.replay(g);
+  assert.deepEqual(S, before);
+  assert.equal(JSON.stringify(E.stats(S)), stat);
+  E.redo(g); E.redo(g);
+  assert.equal(E.replay(g).p[1].rest, 401);
+  assert.equal(E.redo(g), false);
+});
+
+test('Speichern und Laden ergibt exakt denselben Stand', () => {
+  const g = game({}, 2);
+  sum(g, 60, 100); darts(g, 'T20', 'S5');
+  const copy = JSON.parse(JSON.stringify(g));
+  assert.deepEqual(E.replay(copy), E.replay(g));
+  assert.deepEqual(copy.partial, ['T20', 'S5']);
+  E.undo(copy); E.undo(copy); E.undo(copy);
+  assert.equal(copy.visits.length, 1);
+});
+
+/* ---------- X01-Regeln ---------- */
+
+test('Nicht checkbar bei Double Out: genau 169, 168, 166, 165, 163, 162, 159 unter 170', () => {
+  const no = []; for (let r = 2; r <= 170; r++) if (!E.canFinish(r, 3, 'D')) no.push(r);
+  assert.deepEqual(no, [159, 162, 163, 165, 166, 168, 169]);
+  assert.equal(E.canFinish(171, 3, 'D'), false);
+  assert.equal(E.canFinish(1, 3, 'D'), false);
+  assert.match(E.checkSum(168, true, CFG, 168), /nicht checkbar/);
+  assert.match(E.checkSum(159, true, CFG, 159), /nicht checkbar/);
+  assert.equal(E.checkSum(170, true, CFG, 170), null);
+});
+
+test('Bust-Regeln je Check-out', () => {
+  assert.equal(E.judgeX01(20, true, { out: 'S' }, { s: 19 }).bust, false);
+  assert.equal(E.judgeX01(20, true, { out: 'M' }, { s: 19 }).bust, true);
+  assert.equal(E.judgeX01(20, true, { out: 'S' }, { x: ['S20'] }).check, true);
+  assert.equal(E.judgeX01(60, true, { out: 'M' }, { x: ['T20'] }).check, true);
+  assert.equal(E.judgeX01(60, true, { out: 'D' }, { x: ['T20'] }).bust, true);
+  assert.equal(E.judgeX01(50, true, { out: 'D' }, { x: ['D25'] }).check, true);
+  assert.equal(E.judgeX01(25, true, { out: 'D' }, { x: ['S25'] }).bust, true);
+  assert.equal(E.judgeX01(40, true, { out: 'D' }, { x: ['T20'] }).bust, true);
+});
+
+test('Double In: erst das Doppel öffnet', () => {
+  const c = { in: 'D', out: 'D' };
+  const j = E.judgeX01(501, false, c, { x: ['T20', 'D20', 'S20'] });
+  assert.equal(j.after, 441); assert.equal(j.isIn, true);
+  assert.equal(E.judgeX01(501, false, c, { x: ['T20', 'S20', 'M'] }).after, 501);
+  assert.ok(E.checkSum(501, false, c, 180));
+  assert.ok(E.checkSum(501, false, c, 1));
+  assert.equal(E.checkSum(501, false, c, 170), null);
+  assert.equal(E.judgeX01(501, false, c, { s: 0 }).isIn, false);
+});
+
+test('Antworten beim Auschecken: nur mögliche', () => {
+  assert.deepEqual(E.checkOptions(40, 'D'), [{ n: 1, max: 1 }, { n: 2, max: 2 }, { n: 3, max: 3 }]);
+  assert.deepEqual(E.checkOptions(100, 'D'), [{ n: 2, max: 1 }, { n: 3, max: 2 }]);
+  assert.deepEqual(E.checkOptions(141, 'D'), [{ n: 3, max: 1 }]);
+  assert.deepEqual(E.checkOptions(170, 'D'), [{ n: 3, max: 1 }]);
+  assert.deepEqual(E.checkOptions(3, 'D').map(o => o.n), [2, 3]);
+});
+
+test('Darts auf Doppel bei verpassten Checks', () => {
+  assert.equal(E.maxAttempts(40, 3, 'D', true, 'miss', 20), 3);
+  assert.equal(E.maxAttempts(100, 3, 'D', true, 'miss', 60), 2);
+  assert.equal(E.maxAttempts(170, 3, 'D', true, 'miss', 120), 1);
+  assert.equal(E.maxAttempts(100, 3, 'D', true, 'miss', 26), 0);
+  assert.equal(E.maxAttempts(32, 3, 'D', true, 'bust'), 3);
+  assert.equal(E.maxAttempts(50, 3, 'D', true, 'miss', 0), 3);
+  for (const [r, s] of [[101, 60], [141, 100], [121, 60], [180, 100], [100, 26]]) assert.ok(E.maxAttempts(r, 3, 'D', true, 'miss', s) <= 0, r + '/' + s);
+  for (let r = 2; r <= 181; r++) assert.ok(E.maxAttempts(r, 3, 'D', true, 'bust') >= 0, 'Bust möglich bei ' + r);
+  assert.equal(E.maxAttempts(182, 3, 'D', true, 'bust'), -1);
+  const g = at(40, { legs: 1 });
+  sum(g, { s: 0, d: 3 }, { s: 20, d: 1 }, { s: 20, n: 1, d: 1 });
+  const t = E.stats(E.replay(g))[0];
+  assert.equal(E.checkRate(t), 20);
+  assert.equal(t.darts, 7);
+});
+
+test('Nicht erfasste Doppel verfälschen die Checkquote nicht', () => {
+  const g = at(40, { legs: 1 });
+  sum(g, 0, { s: 40, n: 1, d: 1 });
+  assert.equal(E.checkRate(E.stats(E.replay(g))[0]), null);
+});
+
+test('Best of, Sets und Wechsel des Startspielers', () => {
+  const g = game({ start: 40, format: 'best', legs: 3, sets: 3 }, 2);
+  const win = { s: 40, n: 1, d: 1 };
+  const starters = [];
+  for (let i = 0; i < 4; i++) {
+    const S = E.replay(g); starters.push(S.starter);
+    if (S.active === 1) sum(g, 0);
+    sum(g, win);
+  }
+  const S = E.replay(g);
+  assert.deepEqual(starters, [0, 1, 0, 1]);
+  assert.equal(S.over, true); assert.equal(S.winner, 0);
+  assert.equal(S.p[0].sets, 2); assert.equal(S.p[0].allLegs, 4);
+});
+
+test('Handicap: eigener Startwert', () => {
+  const g = game({}, 0, 'x01', [{ id: 'a', name: 'A', start: 301 }, { id: 'b', name: 'B' }]);
+  sum(g, 60, 60);
+  assert.deepEqual(E.replay(g).p.map(q => q.rest), [241, 441]);
+});
+
+test('Average zählt Bust-Darts mit null Punkten', () => {
+  const g = at(100);
+  sum(g, 60, { b: 1 }); darts(g, 'S20', 'S20');
+  const t = E.stats(E.replay(g))[0];
+  assert.equal(t.points, 60); assert.equal(t.darts, 8);
+  assert.equal(E.average(t), 22.5);
+});
+
+/* ---------- Korrektur ---------- */
+
+test('Korrektur berechnet spätere Aufnahmen neu und ist rücknehmbar', () => {
+  const g = game({}, 2);
+  sum(g, 60, 45, 100, 26);
+  const before = JSON.stringify(g.visits);
+  const plan = E.planEdit(g, 0, { s: 180 });
+  assert.equal(plan.cut, 0);
+  E.push(g, plan.op);
+  assert.equal(E.replay(g).p[0].rest, 221);
+  E.undo(g);
+  assert.equal(JSON.stringify(g.visits), before);
+  E.redo(g);
+  assert.equal(E.replay(g).p[0].rest, 221);
+});
+
+test('Korrektur, die das Leg-Ende verschiebt, meldet betroffene Aufnahmen', () => {
+  const g = game({ start: 100 }, 2);
+  sum(g, 60, 45, { s: 40, n: 1, d: 1 }, 26, 26);
+  assert.equal(E.replay(g).p[0].legs, 1);
+  const plan = E.planEdit(g, 2, { s: 20, d: 0 });
+  assert.equal(plan.cut, 2);
+  E.push(g, plan.op);
+  assert.equal(E.replay(g).p[0].rest, 20);
+  assert.equal(g.visits.length, 3);
+  E.undo(g);
+  assert.equal(g.visits.length, 5);
+});
+
+/* ---------- Checkout-Hilfe ---------- */
+
+test('Tabelle der Checkout-Wege: Summe stimmt, letzter Dart ist Doppel, alle Finishes abgedeckt', () => {
+  for (let r = 2; r <= 170; r++) {
+    if (!E.canFinish(r, 3, 'D')) { assert.equal(E.STANDARD[r], undefined); continue; }
+    const w = E.STANDARD[r];
+    assert.ok(w, 'fehlt ' + r);
+    assert.equal(w.reduce((t, c) => t + E.DART[c].v, 0), r, String(r));
+    assert.equal(E.DART[w[w.length - 1]].m, 2);
+  }
+  assert.deepEqual(E.suggest(170, 3, 'D').route, ['T20', 'T20', 'D25']);
+  assert.deepEqual(E.suggest(40, 3, 'D').route, ['D20']);
+});
+
+test('Vorschläge sind für jede Regel und Dartzahl gültig', () => {
+  for (const out of ['S', 'D', 'M']) for (let n = 1; n <= 3; n++) for (const fav of [0, 16, 7]) for (let r = 2; r <= 180; r++) {
+    const s = E.suggest(r, n, out, fav);
+    if (r > E.maxFinish(out)) { assert.equal(s, null); continue; }
+    const j = E.judgeX01(r, true, { out }, { x: s.route });
+    assert.ok(s.route.length <= n);
+    if (E.canFinish(r, n, out)) { assert.equal(s.kind, 'finish'); assert.ok(j.check, [out, n, fav, r, s.route].join()); }
+    else { assert.equal(s.kind, 'setup'); assert.equal(j.live, s.leaves); assert.equal(j.bust, false); }
+  }
+});
+
+test('Lieblingsdoppel und verbleibende Darts', () => {
+  assert.equal(E.suggest(52, 3, 'D', 20).route.at(-1), 'D20');
+  assert.equal(E.suggest(110, 3, 'D', 16).route.at(-1), 'D16');
+  assert.deepEqual(E.suggest(110, 2, 'D').route, ['T20', 'D25']);
+  assert.deepEqual(E.suggest(50, 1, 'D').route, ['D25']);
+  assert.deepEqual(E.suggest(60, 3, 'M').route, ['T20']);
+});
+
+/* ---------- Cricket ---------- */
+
+const cricket = (variant, n = 2) => game({ variant, legs: 1 }, n, 'cricket');
+const visit = (g, ...x) => E.push(g, { k: 'v', v: { x } });
+
+test('Cricket Standard: schließen, punkten, gewinnen', () => {
+  const g = cricket('std');
+  visit(g, 'T20', 'T20', 'M');
+  let S = E.replay(g);
+  assert.equal(S.p[0].marks[20], 3); assert.equal(S.p[0].pts, 60); assert.equal(S.rows[0].count, 6);
+  visit(g, 'T20', 'T20', 'S20');
+  S = E.replay(g);
+  assert.equal(S.p[1].pts, 0); assert.equal(S.rows[1].count, 3);
+  visit(g, 'T19', 'T18', 'T17'); visit(g, 'M', 'M', 'M');
+  visit(g, 'T16', 'T15', 'D25'); visit(g, 'M', 'M', 'M');
+  assert.equal(E.replay(g).over, false);
+  visit(g, 'S25');
+  S = E.replay(g);
+  assert.equal(S.over, true); assert.equal(S.winner, 0);
+});
+
+test('Cricket Standard: alles zu, aber hinten = noch kein Sieg', () => {
+  const g = cricket('std');
+  visit(g, 'T20', 'T19', 'T18'); visit(g, 'T17', 'T17', 'M');
+  visit(g, 'T17', 'T16', 'T15'); visit(g, 'M', 'M', 'M');
+  visit(g, 'D25', 'S25', 'M');
+  let S = E.replay(g);
+  assert.equal(S.p[1].pts, 51); assert.equal(S.over, false);
+  visit(g, 'M', 'M', 'M'); visit(g, 'T20');
+  S = E.replay(g);
+  assert.equal(S.over, true); assert.equal(S.p[0].pts, 60);
+});
+
+test('Cut-Throat: Punkte gehen an Gegner mit offenem Feld, niedrigster Stand gewinnt', () => {
+  const g = cricket('cut', 3);
+  visit(g, 'T20', 'T20', 'M');
+  const S = E.replay(g);
+  assert.deepEqual(S.p.map(q => q.pts), [0, 60, 60]);
+});
+
+/* ---------- Training ---------- */
+
+test('Around the Clock: 1 bis 20, dann Bull', () => {
+  const g = game({}, 1, 'atc');
+  for (let i = 1; i <= 18; i += 3) visit(g, 'S' + i, 'D' + (i + 1), 'T' + (i + 2));
+  visit(g, 'S19', 'M', 'S20');
+  assert.equal(E.replay(g).over, false);
+  visit(g, 'S25');
+  const S = E.replay(g);
+  assert.equal(S.over, true); assert.equal(S.p[0].darts, 22);
+});
+
+test("Bob's 27: Treffer addieren, ohne Treffer einmal abziehen, Ende bei 0 oder weniger", () => {
+  const g = game({}, 1, 'bobs');
+  sum(g, { h: 2 }, { h: 0 });
+  assert.equal(E.replay(g).p[0].score, 27 + 4 - 4);
+  const z = game({}, 1, 'bobs');
+  for (let i = 0; i < 5; i++) sum(z, { h: 0 });
+  const S = E.replay(z);
+  assert.equal(S.p[0].score, -3); assert.equal(S.over, true);
+  const v = game({}, 1, 'bobs');
+  for (let i = 0; i < 21; i++) sum(v, { h: 3 });
+  assert.equal(E.replay(v).p[0].score, 1437);
+  assert.equal(E.replay(v).over, true);
+});
+
+test('Checkout-Training: Aufgaben reproduzierbar, im Bereich und checkbar', () => {
+  const g = game({ min: 60, max: 170, rounds: 10, seed: 7 }, 1, 'checkout');
+  const S = E.replay(g);
+  assert.equal(S.targets.length, 10);
+  assert.ok(S.targets.every(r => r >= 60 && r <= 170 && E.canFinish(r, 3, 'D')));
+  assert.deepEqual(E.replay(g).targets, S.targets);
+  for (let i = 0; i < 10; i++) sum(g, i % 2 ? { c: 0 } : { c: 1, n: 3 });
+  const Z = E.replay(g);
+  assert.equal(Z.over, true); assert.equal(Z.p[0].score, 5);
+});
+
+test('Score-Training: zehn Aufnahmen', () => {
+  const g = game({ rounds: 10 }, 1, 'score');
+  for (let i = 0; i < 10; i++) sum(g, 60);
+  const S = E.replay(g);
+  assert.equal(S.over, true); assert.equal(E.average(E.stats(S)[0]), 60);
+});
+
+/* ---------- Computer ---------- */
+
+const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+test('Geometrie: Zielpunkt liegt im Zielfeld', () => {
+  for (const c of Object.keys(E.DART)) {
+    if (c === 'M' || c === 'S25') continue;
+    const p = Bot.aim(c);
+    assert.equal(Bot.fieldAt(p.x, p.y), c);
+  }
+  assert.equal(Bot.fieldAt(0, 171), 'M');
+  assert.equal(Bot.fieldAt(0, 10), 'S25');
+});
+
+test('Stufen treffen ihren Average, schwache Stufen checken selten', () => {
+  const rand = seeded(4711), out = [];
+  for (let level = 1; level <= 10; level++) {
+    const g = game({ legs: 400 }, 0, 'x01', [{ id: 'b', name: 'B', bot: level }]);
+    let t = E.blank();
+    for (let leg = 0; leg < 250; leg++) {
+      const one = { ...g, cfg: { ...CFG, legs: 1 }, visits: [] };
+      t = E.combine([t, E.stats(Bot.playOut(one, rand))[0]]);
+    }
+    out.push([E.average(t), E.checkRate(t)]);
+    assert.ok(Math.abs(E.average(t) - Bot.levelAverage(level)) < 5, 'Stufe ' + level + ': ' + E.average(t));
+  }
+  assert.ok(out[0][1] < 6 && out[1][1] < 11, 'Checkquote schwacher Bots: ' + out[0][1] + ', ' + out[1][1]);
+  for (let i = 1; i < 10; i++) assert.ok(out[i][1] > out[i - 1][1]);
+});
+
+test('Computer spielt jeden Modus zu Ende', () => {
+  const rand = seeded(99), players = [{ id: 'a', name: 'A', bot: 6 }, { id: 'b', name: 'B', bot: 4 }];
+  for (const [mode, cfg] of [['cricket', { variant: 'std' }], ['cricket', { variant: 'cut' }], ['atc', {}], ['bobs', {}], ['checkout', { min: 40, max: 120, rounds: 5, seed: 1 }], ['score', { rounds: 10 }], ['x01', { in: 'D', out: 'M' }]])
+    assert.equal(Bot.playOut(game({ legs: 1, ...cfg }, 0, mode, players), rand).over, true, mode);
+});
+
+test('Undo überspringt Würfe des Computers', () => {
+  const g = game({}, 2);
+  sum(g, 60); E.push(g, { k: 'v', v: { x: ['S20', 'S5', 'S1'] }, bot: 1 });
+  E.undo(g);
+  assert.equal(g.visits.length, 0);
+  E.redo(g);
+  assert.equal(g.visits.length, 2);
+  const h = game({}, 2);
+  E.push(h, { k: 'v', v: { x: ['S20', 'S5', 'S1'] }, bot: 1 });
+  assert.equal(E.undo(h), false);
+});
+
+/* ---------- Turnier ---------- */
+
+test('K.-o.: Freilose, Aufstieg, Sieger für 3 bis 16 Spieler', () => {
+  for (let n = 3; n <= 16; n++) {
+    const t = { type: 'ko', players: Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), results: {} };
+    let B = E.tournament(t), played = 0;
+    while (!B.done) {
+      const m = B.rounds.flatMap(r => r.matches).find(m => m.ready && !m.res);
+      assert.ok(m, 'offene Partie bei ' + n);
+      t.results[m.id] = { w: m.a < m.b ? 0 : 1, a: 3, b: 1 }; played++;
+      B = E.tournament(t);
+    }
+    assert.equal(played, n - 1); assert.equal(B.champion, 0);
+    assert.equal(B.rounds.at(-1).name, 'Finale');
+  }
+});
+
+test('Jeder gegen Jeden: jede Paarung genau einmal, Tabelle stimmt', () => {
+  for (let n = 3; n <= 16; n++) {
+    const t = { type: 'rr', players: Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), results: {} };
+    let B = E.tournament(t);
+    const all = B.rounds.flatMap(r => r.matches);
+    assert.equal(new Set(all.map(m => m.id)).size, n * (n - 1) / 2);
+    B.rounds.forEach(r => { const s = r.matches.flatMap(m => [m.a, m.b]); assert.equal(new Set(s).size, s.length); });
+    all.forEach(m => { t.results[m.id] = { w: m.a < m.b ? 0 : 1, a: m.a < m.b ? 3 : 0, b: m.a < m.b ? 0 : 3 }; });
+    B = E.tournament(t);
+    assert.equal(B.done, true); assert.equal(B.champion, 0);
+    assert.deepEqual(B.table.map(r => r.won), Array.from({ length: n }, (_, i) => n - 1 - i));
+  }
+});

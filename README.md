@@ -1,1 +1,72 @@
-# dart-schreiber
+# Schreiber
+
+Punktezähler für Steeldart auf Handy, Tablet und PC. Alles steckt in einer einzigen HTML-Datei: kein Server, keine Anmeldung, keine Werbung, keine externen Bibliotheken. Spieler, Einstellungen und Ergebnisse bleiben im Browser des Geräts.
+
+## Starten
+
+`index.html` herunterladen und im Browser öffnen. Mehr ist nicht nötig, auch nicht ohne Internet.
+
+Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` und `sw.js` auf einen beliebigen Webspace mit https, zum Beispiel GitHub Pages (Settings, Pages, Branch `main`; bei privaten Repositories nur mit bezahltem GitHub-Tarif). Nach dem ersten Aufruf startet sie auch dort ohne Netz. Dafür ist allein `sw.js` zuständig, die App läuft auch ohne diese Datei.
+
+## Was drin ist
+
+- **X01** mit 301, 501, 701, 1001 oder freier Punktzahl, Straight/Double In, Straight/Double/Master Out, Legs und Sets, 1 bis 8 Spielern und Handicap
+- **Cricket** Standard und Cut-Throat
+- **Training**: Around the Clock, Bob's 27, Checkout-Training, Score-Training
+- **Drei Eingabearten**, jederzeit umschaltbar: Aufnahme, Einzeldart, Dartscheibe
+- **Undo und Redo** ohne Grenze, auch über gewonnene Legs, und Korrektur früherer Aufnahmen
+- **Checkout-Hilfe** mit Lieblingsdoppel
+- **Computergegner** in zehn Stufen, Average etwa 20 bis 110
+- **Statistik** mit Verlauf, Vergleich und Historie, dazu Export und Import als JSON
+- **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
+- **TV-Modus**, Ansagen, helles und dunkles Design
+
+## Tastatur im Spiel
+
+| Taste | Wirkung |
+|---|---|
+| `0`–`9`, `Enter` | Punkte eintippen und eintragen |
+| `Backspace` | letzte Ziffer löschen |
+| `Strg`+`Z`, `Strg`+`Y` | zurücknehmen, wiederherstellen |
+| `R` | auf „Rest eingeben“ umschalten |
+| `B` | Bust, bei Einzeldart das Bull |
+| `D`, `T` | Einzeldart: Doppel, Triple |
+| `M` | Einzeldart: daneben |
+| `Esc` | Rückfrage, Korrektur oder TV-Modus verlassen |
+
+## So wird gerechnet
+
+- **Average** ist Punkte geteilt durch Darts mal 3. Ein Bust zählt 0 Punkte. Bei Eingabe als Aufnahme gelten dabei 3 Darts, bei Einzeldart die wirklich geworfenen.
+- **60+, 100+, 140+ und 180** schließen sich aus: Eine 145 zählt nur unter 140+.
+- **Checkquote** ist gecheckte Legs geteilt durch Darts auf Doppel. Legs ohne Angabe der Doppelversuche fließen nicht ein.
+- **Best of** gibt es nur mit ungerader Anzahl, damit immer ein Sieger feststeht.
+- **Anwurf** wechselt mit jedem Leg, auch über Sets hinweg.
+
+## Daten sichern
+
+Der Browser löscht die Daten mit, wenn die Websitedaten gelöscht werden. Unter Optionen lassen sie sich als JSON-Datei exportieren und auf einem anderen Gerät importieren.
+
+## Aufbau
+
+`index.html` enthält drei getrennte Skriptblöcke:
+
+| Block | Aufgabe |
+|---|---|
+| `engine` | Spielregeln und Statistik, ohne Zugriff auf die Oberfläche. Jeder Stand wird aus der Liste der Aufnahmen berechnet. |
+| `bot` | Computergegner: Zielwahl und Streuung je Dart |
+| `ui` | Oberfläche, Speicher, Ton |
+
+## Tests
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+npm run e2e
+```
+
+`npm test` prüft die Regeln und braucht nur Node ab Version 20. `npm run e2e` bedient die App in Chromium.
+
+## Schrift
+
+Eingebettet ist eine auf die benötigten Zeichen reduzierte Fassung von Sofia Sans unter der SIL Open Font License 1.1, siehe [`LIZENZ-SCHRIFT.txt`](LIZENZ-SCHRIFT.txt).
