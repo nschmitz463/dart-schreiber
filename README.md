@@ -13,32 +13,40 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **X01** mit 301, 501, 701, 1001 oder freier Punktzahl, Straight/Double In, Straight/Double/Master Out, Legs und Sets, 1 bis 8 Spielern und Handicap
 - **Cricket** Standard und Cut-Throat
 - **Training**: Around the Clock, Bob's 27, Checkout-Training, Score-Training
-- **Drei Eingabearten**, jederzeit umschaltbar: Aufnahme, Einzeldart, Dartscheibe
+- **Jeder Dart einzeln**, mit einem Regler umschaltbar: über Zahlen mit Doppel und Triple oder per Tipp auf die Dartscheibe
 - **Undo und Redo** ohne Grenze, auch über gewonnene Legs, und Korrektur früherer Aufnahmen
-- **Checkout-Hilfe** mit Lieblingsdoppel
+- **Checkout-Hilfe** mit Lieblingsdoppel, direkt in den drei Dart-Feldern
 - **Computergegner** in zehn Stufen, Average etwa 20 bis 110
 - **Statistik** mit Verlauf, Vergleich und Historie, dazu Export und Import als JSON
 - **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
 - **TV-Modus**, Ansagen, helles und dunkles Design
 
+## Punkte eingeben
+
+Der Regler **Zahlen / Dartscheibe** steht im Spiel über den Tasten, beim Einrichten und in den Optionen. Er lässt sich auch mitten in einer Aufnahme umlegen, die Wahl gilt für alle Spiele.
+
+- **Zahlen:** Zahl antippen. Für ein Doppel oder Triple vorher `D` oder `T` antippen, das gilt für einen Dart.
+- **Dartscheibe:** Dort tippen, wo der Dart steckt. Gedrückthalten zeigt eine Lupe, mit der sich der Punkt verschieben lässt. Eingetragen wird beim Loslassen, neben der Scheibe losgelassen wird nichts eingetragen.
+
+Die Aufnahme endet von selbst nach drei Darts, beim Check oder beim Bust. Ein falscher Dart lässt sich mit Rückgängig zurücknehmen, frühere Aufnahmen über den Verlauf korrigieren.
+
 ## Tastatur im Spiel
 
 | Taste | Wirkung |
 |---|---|
-| `0`–`9`, `Enter` | Punkte eintippen und eintragen |
-| `Backspace` | letzte Ziffer löschen |
+| Zahl, `Enter` | Dart eintragen, zum Beispiel `2` `0` `Enter` |
+| `D`, `T` vor der Zahl | Doppel, Triple |
+| `B` | Bull |
+| `M` oder `0`, `Enter` | daneben |
+| `Backspace` | letzte Ziffer oder letzten Dart löschen |
 | `Strg`+`Z`, `Strg`+`Y` | zurücknehmen, wiederherstellen |
-| `R` | auf „Rest eingeben“ umschalten |
-| `B` | Bust, bei Einzeldart das Bull |
-| `D`, `T` | Einzeldart: Doppel, Triple |
-| `M` | Einzeldart: daneben |
-| `Esc` | Rückfrage, Korrektur oder TV-Modus verlassen |
+| `Esc` | Korrektur oder TV-Modus verlassen |
 
 ## So wird gerechnet
 
-- **Average** ist Punkte geteilt durch Darts mal 3. Ein Bust zählt 0 Punkte. Bei Eingabe als Aufnahme gelten dabei 3 Darts, bei Einzeldart die wirklich geworfenen.
+- **Average** ist Punkte geteilt durch Darts mal 3. Ein Bust zählt 0 Punkte mit den wirklich geworfenen Darts.
 - **60+, 100+, 140+ und 180** schließen sich aus: Eine 145 zählt nur unter 140+.
-- **Checkquote** ist gecheckte Legs geteilt durch Darts auf Doppel. Legs ohne Angabe der Doppelversuche fließen nicht ein.
+- **Checkquote** ist gecheckte Legs geteilt durch Darts auf Doppel. Als Versuch zählt jeder Dart, mit dem der Rest auf einen Schlag zu checken war.
 - **Best of** gibt es nur mit ungerader Anzahl, damit immer ein Sieger feststeht.
 - **Anwurf** wechselt mit jedem Leg, auch über Sets hinweg.
 
@@ -69,4 +77,4 @@ npm run e2e
 
 ## Schrift
 
-Eingebettet ist eine auf die benötigten Zeichen reduzierte Fassung von Sofia Sans unter der SIL Open Font License 1.1, siehe [`LIZENZ-SCHRIFT.txt`](LIZENZ-SCHRIFT.txt).
+Eingebettet ist eine auf die benötigten Zeichen reduzierte Fassung von Archivo unter der SIL Open Font License 1.1, siehe [`LIZENZ-SCHRIFT.txt`](LIZENZ-SCHRIFT.txt).
