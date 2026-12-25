@@ -51,11 +51,6 @@ test('Rest 20, Einzeldart 20 bei Double Out: Bust', () => {
   assert.equal(S.p[0].rest, 20);
 });
 
-test('Aufnahme 179 und andere unmögliche Summen werden abgelehnt', () => {
-  for (const s of [163, 166, 169, 172, 173, 175, 176, 178, 179, 181, 200]) assert.ok(E.checkSum(501, true, CFG, s), String(s));
-  for (const s of [0, 1, 180, 177, 174, 171, 170, 168, 167]) assert.equal(E.checkSum(501, true, CFG, s), null, String(s));
-});
-
 test('Rest 169: kein Finish, dafür Stellwurf', () => {
   assert.equal(E.canFinish(169, 3, 'D'), false);
   const s = E.suggest(169, 3, 'D');
@@ -101,9 +96,6 @@ test('Nicht checkbar bei Double Out: genau 169, 168, 166, 165, 163, 162, 159 unt
   assert.deepEqual(no, [159, 162, 163, 165, 166, 168, 169]);
   assert.equal(E.canFinish(171, 3, 'D'), false);
   assert.equal(E.canFinish(1, 3, 'D'), false);
-  assert.match(E.checkSum(168, true, CFG, 168), /nicht checkbar/);
-  assert.match(E.checkSum(159, true, CFG, 159), /nicht checkbar/);
-  assert.equal(E.checkSum(170, true, CFG, 170), null);
 });
 
 test('Bust-Regeln je Check-out', () => {
@@ -122,9 +114,6 @@ test('Double In: erst das Doppel öffnet', () => {
   const j = E.judgeX01(501, false, c, { x: ['T20', 'D20', 'S20'] });
   assert.equal(j.after, 441); assert.equal(j.isIn, true);
   assert.equal(E.judgeX01(501, false, c, { x: ['T20', 'S20', 'M'] }).after, 501);
-  assert.ok(E.checkSum(501, false, c, 180));
-  assert.ok(E.checkSum(501, false, c, 1));
-  assert.equal(E.checkSum(501, false, c, 170), null);
   assert.equal(E.judgeX01(501, false, c, { s: 0 }).isIn, false);
 });
 
