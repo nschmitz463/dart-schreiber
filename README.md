@@ -27,7 +27,7 @@ Unter **Optionen** lässt sich das Aussehen jederzeit wechseln, auch während ei
 
 | Design | Idee |
 |---|---|
-| Klassisch | Karten auf dunklem Grün, wahlweise hell |
+| Klassisch | Abgerundete Karten in vier Farben: Grün, Bernstein, Polar oder Kreide, jeweils dunkel oder hell |
 | Duell | Der Bildschirm hat die Farbe der Person am Wurf. Haben zwei Spieler dieselbe Farbe, bekommt einer eine freie. |
 | Übertragung | Anzeigetafel wie im Fernsehen, Scheibe in den klassischen Farben |
 | Gerät | Hell und ruhig. Ein Ring zeigt, wie viel vom Leg noch offen ist, bei wenig Platz ein Balken. |
@@ -75,7 +75,7 @@ Der Browser löscht die Daten mit, wenn die Websitedaten gelöscht werden. Unter
 | `bot` | Computergegner: Zielwahl und Streuung je Dart |
 | `ui` | Oberfläche, Speicher, Ton |
 
-Die Designs stehen im Stylesheet unter `data-design`, ihre Liste im Block `ui` unter `DESIGNS`.
+Die Designs stehen im Stylesheet unter `data-design`, die Farben des klassischen Designs unter `data-palette`. Ihre Listen heißen im Block `ui` `DESIGNS` und `PALETTES`.
 
 ## Tests
 

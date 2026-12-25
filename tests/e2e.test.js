@@ -420,6 +420,32 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.done();
   });
 
+  add('Farben des klassischen Designs: wählbar in Dunkel und Hell, gespeichert, nur dort sichtbar', async () => {
+    const p = await open();
+    await p.evaluate(() => { location.hash = '#/einstellungen'; });
+    const now = () => p.evaluate(() => { const s = getComputedStyle(document.documentElement), m = document.querySelector('meta[name="theme-color"]').content; return [s.getPropertyValue('--green'), s.getPropertyValue('--bg') === m]; });
+    const main = { Dunkel: { Bernstein: '#ffb52b', Polar: '#5fd8ff', Kreide: '#f7f5ee', 'Grün': '#2ade6b' }, Hell: { Bernstein: '#ffb52b', Polar: '#5fd8ff', Kreide: '#2a2c2d', 'Grün': '#2ade6b' } };
+    const seen = new Set();
+    for (const mode of ['Dunkel', 'Hell']) {
+      await p.click(`button:text-is("${mode}")`);
+      for (const [name, color] of Object.entries(main[mode])) {
+        await p.click(`.pals .pal:has-text("${name}")`);
+        assert.deepEqual(await now(), [color, true], `${name} ${mode}`);
+        assert.equal(await p.getAttribute(`.pals .pal:has-text("${name}")`, 'aria-pressed'), 'true');
+        seen.add(await p.getAttribute('meta[name="theme-color"]', 'content'));
+      }
+    }
+    assert.equal(seen.size, 8);
+    await p.click('.pals .pal:has-text("Kreide")'); await p.reload();
+    assert.deepEqual(await now(), ['#2a2c2d', true]);
+    await p.click('.skin:has-text("Duell")');
+    assert.equal(await p.locator('.pals').count(), 0);
+    assert.deepEqual(await now(), ['#ffd23f', true]);
+    await p.click('.skin:has-text("Klassisch")');
+    assert.deepEqual(await now(), ['#2a2c2d', true]);
+    await p.done();
+  });
+
   for (const [id, name, start] of [['duell', 'Duell', 'Los'], ['tv', 'Übertragung', 'Match starten'], ['geraet', 'Gerät', 'Starten']]) {
     add(`Design ${name}: vom Start bis zum Sieg, passt auf 360 px`, async () => {
       const p = await open();
