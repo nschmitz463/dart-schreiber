@@ -19,7 +19,18 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **Computergegner** in zehn Stufen, Average etwa 20 bis 110
 - **Statistik** mit Verlauf, Vergleich und Historie, dazu Export und Import als JSON
 - **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
-- **TV-Modus**, Ansagen, helles und dunkles Design
+- **Vier Designs** zur Auswahl, dazu TV-Modus und Ansagen
+
+## Designs
+
+Unter **Optionen** lässt sich das Aussehen jederzeit wechseln, auch während ein Spiel pausiert.
+
+| Design | Idee |
+|---|---|
+| Klassisch | Karten auf dunklem Grün, wahlweise hell |
+| Duell | Der Bildschirm hat die Farbe der Person am Wurf. Haben zwei Spieler dieselbe Farbe, bekommt einer eine freie. |
+| Übertragung | Anzeigetafel wie im Fernsehen, Scheibe in den klassischen Farben |
+| Gerät | Hell und ruhig. Ein Ring zeigt, wie viel vom Leg noch offen ist, bei wenig Platz ein Balken. |
 
 ## Punkte eingeben
 
@@ -64,6 +75,8 @@ Der Browser löscht die Daten mit, wenn die Websitedaten gelöscht werden. Unter
 | `bot` | Computergegner: Zielwahl und Streuung je Dart |
 | `ui` | Oberfläche, Speicher, Ton |
 
+Die Designs stehen im Stylesheet unter `data-design`, ihre Liste im Block `ui` unter `DESIGNS`.
+
 ## Tests
 
 ```bash
@@ -75,6 +88,6 @@ npm run e2e
 
 `npm test` prüft die Regeln und braucht nur Node ab Version 20. `npm run e2e` bedient die App in Chromium.
 
-## Schrift
+## Schriften
 
-Eingebettet ist eine auf die benötigten Zeichen reduzierte Fassung von Archivo unter der SIL Open Font License 1.1, siehe [`LIZENZ-SCHRIFT.txt`](LIZENZ-SCHRIFT.txt).
+Eingebettet sind auf die benötigten Zeichen reduzierte Fassungen von Archivo, Gabarito, Saira und Albert Sans unter der SIL Open Font License 1.1, siehe [`LIZENZ-SCHRIFT.txt`](LIZENZ-SCHRIFT.txt).

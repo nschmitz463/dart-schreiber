@@ -397,6 +397,93 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.done();
   });
 
+  add('Designs: in den Einstellungen wählbar, sofort sichtbar, bleiben gespeichert', async () => {
+    const p = await open();
+    const design = () => p.evaluate(() => [document.documentElement.dataset.design, db.settings.design, getComputedStyle(document.body).fontFamily.split(',')[0]]);
+    await p.click('.nav a:has-text("Optionen")');
+    assert.deepEqual(await p.locator('.skin').allTextContents().then(l => l.map(t => t.replace(/^[\d\sMaxLe]+/, ''))), ['Klassisch', 'Duell', 'Übertragung', 'Gerät']);
+    assert.equal(await p.locator('text=Helligkeit').count(), 1);
+    for (const [name, id, font] of [['Duell', 'duell', 'Gab'], ['Übertragung', 'tv', 'Tv'], ['Gerät', 'geraet', 'Albert']]) {
+      await p.click(`.skin:has-text("${name}")`);
+      assert.deepEqual(await design(), [id, id, font]);
+      assert.equal(await p.getAttribute(`.skin:has-text("${name}")`, 'aria-pressed'), 'true');
+      assert.equal(await p.locator('text=Helligkeit').count(), 0);
+      await p.reload();
+      assert.deepEqual(await design(), [id, id, font]);
+    }
+    await p.click('.skin:has-text("Klassisch")');
+    await p.click('button:text-is("Hell")');
+    assert.equal(await p.getAttribute('html', 'data-theme'), 'light');
+    await p.evaluate(() => localStorage.setItem('schreiber.settings', JSON.stringify({ design: 'gibtsnicht' })));
+    await p.reload();
+    assert.deepEqual(await design(), ['klassisch', 'klassisch', 'Text']);
+    await p.done();
+  });
+
+  for (const [id, name, start] of [['duell', 'Duell', 'Los'], ['tv', 'Übertragung', 'Match starten'], ['geraet', 'Gerät', 'Starten']]) {
+    add(`Design ${name}: vom Start bis zum Sieg, passt auf 360 px`, async () => {
+      const p = await open();
+      const wide = where => p.evaluate(() => document.documentElement.scrollWidth - innerWidth).then(w => assert.equal(w, 0, where));
+      await p.evaluate(d => { db.settings.design = d; save('settings'); applyTheme(); render(); }, id);
+      for (const hash of ['', 'neu/x01/501', 'neu/cricket/cut', 'statistik', 'spieler', 'turnier/neu', 'einstellungen', '']) {
+        await p.evaluate(h => { location.hash = '#/' + h; }, hash); await p.waitForTimeout(30); await wide(hash || 'Start');
+      }
+      await p.click(`button:text-is("${start}")`);
+      await p.waitForSelector('#pad.keys');
+      for (const input of ['Zahlen', 'Dartscheibe']) for (const rest of [501, 81]) {
+        await p.start(['Maximilian der Große', 'Lea'], { start: rest, sets: 2 });
+        await p.click(`.regler [aria-label="${input}"]`); await p.waitForTimeout(30);
+        const r = await p.evaluate(() => {
+          const box = e => e.getBoundingClientRect(), pad = box(document.querySelector('#pad'));
+          return { low: [...document.querySelectorAll('#pad .key')].filter(k => box(k).height < 55.9 || box(k).width < 43).map(k => k.textContent), over: Math.max(0, Math.round(pad.bottom - innerHeight)),
+            cut: [...document.querySelectorAll('.slab')].filter(s => { const a = box(s), b = box(s.querySelector('.big span')); return b.left < a.left - 1 || b.right > a.right + 1 || b.top < a.top - 1 || b.bottom > a.bottom + 1; }).map(s => s.dataset.p) };
+        });
+        assert.deepEqual(r, { low: [], over: 0, cut: [] }, `${input}, Rest ${rest}`);
+        await wide(input);
+      }
+      await p.start(['Max', 'Lea'], { start: 60, legs: 1 });
+      await p.click('.regler [aria-label="Zahlen"]');
+      await p.throw('20', 'D10', 'D9');
+      assert.equal(await p.getAttribute('.slab.on', 'data-p'), '1');
+      assert.equal(await p.big(0), '2');
+      await p.throw('20', 'D20');
+      await p.waitForSelector('.result');
+      assert.match(await p.textContent('.result'), /Lea gewinnt/);
+      await p.start(['Max', 'Lea', 'Tom', 'Ida', 'Kim'], {}, 'cricket'); await p.throw('T20'); await wide('Cricket');
+      assert.equal(await p.locator('.crick .nm').count(), 5);
+      await p.click('[aria-label^="Zum Start"]');
+      await p.click(id === 'duell' ? '.los' : id === 'tv' ? 'text=Match fortsetzen' : 'text=Spiel fortsetzen');
+      await p.waitForSelector('#pad.cricket');
+      await p.done();
+    });
+  }
+
+  add('Design Duell: Bildschirm in der Farbe der Person am Wurf, gleiche Farben werden getrennt', async () => {
+    const p = await open(), back = () => p.evaluate(() => [getComputedStyle(document.querySelector('.game')).backgroundColor, document.querySelector('meta[name="theme-color"]').content]);
+    await p.evaluate(() => { db.settings.design = 'duell'; applyTheme(); });
+    await p.start(['Max', 'Lea']); await p.waitForSelector('.game');
+    assert.deepEqual(await back(), ['rgb(43, 63, 224)', '#2b3fe0']);
+    await p.throw('20', '20', '20');
+    assert.deepEqual(await back(), ['rgb(255, 112, 72)', '#ff7048']);
+    const same = await p.evaluate(() => { const t = tints([...Array(8)].map(() => ({ color: '#4c9bff' }))); return new Set(t.map(x => x[0])).size; });
+    assert.equal(same, 8);
+    await p.click('[aria-label^="Zum Start"]'); await p.waitForSelector('.poster');
+    assert.equal((await back().catch(() => p.getAttribute('meta[name="theme-color"]', 'content'))), '#eef0ff');
+    await p.done();
+  });
+
+  add('Design Gerät: Drehknopf wählt den Startwert, der Schalter lässt sich direkt antippen', async () => {
+    const p = await open();
+    await p.evaluate(() => { db.settings.design = 'geraet'; applyTheme(); render(); });
+    await p.click('.dial button:has-text("701")');
+    assert.equal(await p.textContent('.dial .num'), '701');
+    await p.click('text=Starten'); await p.waitForSelector('#pad.keys');
+    assert.equal(await p.big(0), '701');
+    const tap = async () => { const r = await p.locator('.desk .regler').boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
+    await tap(); await p.waitForSelector('#pad.board'); await tap(); await p.waitForSelector('#pad.keys');
+    await p.done();
+  });
+
   add('Start in höchstens drei Klicks, Schnellstart in einem', async () => {
     const p = await open();
     await p.click('text=Schnellstart');
