@@ -401,3 +401,112 @@ test('Jeder gegen Jeden: jede Paarung genau einmal, Tabelle stimmt', () => {
     assert.deepEqual(B.table.map(r => r.won), Array.from({ length: n }, (_, i) => n - 1 - i));
   }
 });
+
+/* ---------- Partyspiele ---------- */
+
+const party = (mode, cfg, n, visits = []) => E.replay({ mode, cfg, players: [...Array(n)].map((_, i) => ({ id: 'p' + i, name: 'P' + i })), visits: visits.map(x => ({ x })) });
+
+test('Killer: Zahlen sind verschieden und bleiben bei gleicher Saat gleich', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const a = E.killerNumbers(seed, 8);
+    assert.equal(new Set(a).size, 8); assert.ok(a.every(n => n >= 1 && n <= 20));
+    assert.deepEqual(a, E.killerNumbers(seed, 8));
+  }
+});
+
+test('Killer nur Doppel: erst eigenes Doppel, dann Leben nehmen, Eigentreffer kostet, Letzter gewinnt', () => {
+  const cfg = { seed: 5, lives: 3, hit: 'D' }, [a, b, c] = E.killerNumbers(5, 3), d = n => 'D' + n, s = n => 'S' + n;
+  let S = party('killer', cfg, 3, [[d(b), s(a), 'T' + a]]);
+  assert.equal(S.p[0].killer, false); assert.deepEqual(S.p.map(q => q.lives), [3, 3, 3]);
+  S = party('killer', cfg, 3, [[d(a), d(b), d(b)]]);
+  assert.equal(S.p[0].killer, true); assert.deepEqual(S.p.map(q => q.lives), [3, 1, 3]); assert.equal(S.active, 1);
+  S = party('killer', cfg, 3, [[d(a), d(b), d(a)]]);
+  assert.deepEqual(S.p.map(q => q.lives), [2, 2, 3]);
+  // B scheidet aus und wird übersprungen
+  S = party('killer', cfg, 3, [[d(a), d(b), d(b)], ['M', 'M', 'M'], ['M', 'M', 'M'], [d(b), d(c), 'M']]);
+  assert.deepEqual(S.p.map(q => q.lives), [3, 0, 2]); assert.equal(S.p[0].kills, 1); assert.equal(S.active, 2); assert.equal(S.over, false);
+  S = party('killer', cfg, 3, [[d(a), d(b), d(b)], ['M', 'M', 'M'], ['M', 'M', 'M'], [d(b), d(c), 'M'], ['M', 'M', 'M'], [d(c), d(c)]]);
+  assert.equal(S.over, true); assert.equal(S.winner, 0); assert.equal(E.stats(S)[0].kills, 2);
+});
+
+test('Killer alle Felder: Doppel nimmt zwei, Triple drei Leben, wer sich selbst trifft, kann ausscheiden', () => {
+  const cfg = { seed: 9, lives: 3, hit: 'A' }, [a, b] = E.killerNumbers(9, 2);
+  let S = party('killer', cfg, 2, [['S' + a, 'D' + b, 'M']]);
+  assert.deepEqual(S.p.map(q => q.lives), [3, 1]);
+  S = party('killer', cfg, 2, [['S' + a, 'T' + a]]);
+  assert.equal(S.over, true); assert.equal(S.winner, 1); assert.equal(S.rows[0].x.length, 2);
+});
+
+test('Shanghai: nur die Zahl der Runde zählt, Einfach, Doppel und Triple gewinnen sofort', () => {
+  const cfg = { rounds: 7 };
+  let S = party('shanghai', cfg, 2, [['S1', 'T1', 'S20'], ['M', 'M', 'M'], ['D2', 'S1', 'S2']]);
+  assert.deepEqual(S.p.map(q => q.score), [4 + 6, 0]);
+  S = party('shanghai', cfg, 2, [['M', 'M', 'M'], ['T1', 'S1', 'D1']]);
+  assert.equal(S.over, true); assert.equal(S.winner, 1);
+  const all = []; for (let r = 1; r <= 7; r++) all.push(['S' + r, 'M', 'M'], ['D' + r, 'M', 'M']);
+  S = party('shanghai', cfg, 2, all);
+  assert.equal(S.over, true); assert.equal(S.winner, 1); assert.deepEqual(S.p.map(q => q.score), [28, 56]);
+});
+
+test('Halve-It: Punkte je Ziel, ohne Treffer halbieren und aufrunden', () => {
+  const cfg = { start: 40 };
+  let S = party('halve', cfg, 1, [['S15', 'T15', 'S16']]); assert.equal(S.p[0].score, 100);
+  S = party('halve', cfg, 1, [['S15', 'M', 'M'], ['M', 'S15', 'M']]); assert.equal(S.p[0].score, 28);      // 55 halbiert
+  S = party('halve', cfg, 1, [['S15', 'M', 'M'], ['S16', 'M', 'M'], ['S20', 'D3', 'D25']]); assert.equal(S.p[0].score, 71 + 56);
+  assert.equal(E.HALVE.length, 9);
+  S = party('halve', cfg, 2, [...Array(18)].map((_, i) => (i % 2 ? ['M', 'M', 'M'] : ['S15', 'S16', 'S17'])));
+  assert.equal(S.over, true); assert.equal(S.winner, 0);
+});
+
+/* ---------- Teams, Doppel-Statistik, Rivale ---------- */
+
+const duo = (a, b) => ({ id: 't-' + a, name: a + ' & ' + b, members: [{ id: a, name: a }, { id: b, name: b }] });
+
+test('Teams: gemeinsamer Rest, Mitglieder wechseln sich ab, Werte je Person', () => {
+  const g = { mode: 'x01', cfg: { ...CFG, start: 301, legs: 1 }, players: [duo('A', 'B'), duo('C', 'D')], visits: [['T20', 'T20', 'T20'], ['S1', 'M', 'M'], ['S20', 'S20', 'S20'], ['S5', 'M', 'M']].map(x => ({ x })) };
+  let S = E.replay(g);
+  assert.deepEqual(S.rows.map(r => E.personOf(S, r).id), ['A', 'C', 'B', 'D']);
+  assert.equal(S.p[0].rest, 61); assert.equal(E.person(S).id, 'A');
+  assert.equal(E.statOf(S, 0, 0).c180, 1); assert.equal(E.average(E.statOf(S, 0, 1)), 60); assert.equal(E.stats(S)[0].darts, 6);
+  assert.deepEqual(E.seatOf(g.players, 'D'), { p: 1, m: 1 }); assert.equal(E.seatOf(g.players, 'X'), null);
+  g.visits.push({ x: ['T15', 'D8'] }); S = E.replay(g);
+  assert.equal(S.winner, 0); assert.equal(E.statOf(S, 0, 1).won, 1); assert.equal(E.stats(S)[0].best, null);
+});
+
+test('Doppel-Statistik: Ziel ist das Doppel, das genau checkt, auch bei Bobs 27', () => {
+  const g = (visits, start = 40) => ({ mode: 'x01', cfg: { ...CFG, start, legs: 1 }, players: [{ id: 'a' }], visits: visits.map(x => ({ x })) });
+  let t = E.stats(E.replay(g([['M', 'S20', 'M'], ['D10']])))[0];
+  assert.deepEqual(t.dbl, { 20: [2, 0], 10: [2, 1] });
+  t = E.stats(E.replay(g([['S10', 'M', 'D25']], 60)))[0];
+  assert.deepEqual(t.dbl, { 25: [1, 1] });                                   // Rest 50 zählt erst mit dem letzten Dart
+  t = E.stats(E.replay({ mode: 'bobs', cfg: {}, players: [{ id: 'a' }], visits: [{ x: ['D1', 'M', 'D1'] }, { h: 2 }] }))[0];
+  assert.deepEqual(t.dbl, { 1: [3, 2] });                                    // alte Eingabe ohne einzelne Darts zählt nicht
+  const sum = E.combine([{ ...E.blank(), dbl: { 16: [12, 6], 20: [30, 6] } }, { ...E.blank(), dbl: { 20: [10, 2], 5: [2, 2] } }]);
+  const d = E.doubles(sum);
+  assert.deepEqual(d.list.map(x => [x.code, x.att, x.hit]), [['D20', 40, 8], ['D16', 12, 6], ['D5', 2, 2]]);
+  assert.equal(d.best.code, 'D16'); assert.equal(d.worst.code, 'D20');
+});
+
+test('Neun-Darter wird gezählt', () => {
+  const S = E.replay({ mode: 'x01', cfg: { ...CFG, legs: 1 }, players: [{ id: 'a' }], visits: [['T20', 'T20', 'T20'], ['T20', 'T20', 'T20'], ['T20', 'T19', 'D12']].map(x => ({ x })) });
+  assert.equal(E.stats(S)[0].nine, 1);
+});
+
+test('Rivale: startet beim bisherigen Average und folgt dem aktuellen Spiel', () => {
+  const game = visits => E.replay({ mode: 'x01', cfg: { ...CFG, start: 1001 }, players: [{ id: 'a' }, { id: 'r', bot: 'auto', prior: 50 }], visits: visits.map(x => ({ x })) });
+  assert.ok(Math.abs(Bot.rivalAverage(game([]), 50) - 50) < .01);
+  const hot = [], cold = []; for (let i = 0; i < 5; i++) { hot.push(['T20', 'T20', 'S20'], ['M', 'M', 'M']); cold.push(['S5', 'M', 'M'], ['T20', 'T20', 'T20']); }
+  const up = Bot.rivalAverage(game(hot), 50), down = Bot.rivalAverage(game(cold), 50);
+  assert.ok(up > 65 && up < 140, String(up)); assert.ok(down < 42 && down >= 20, String(down));   // Darts des Rivalen zählen nicht mit
+  assert.ok(Bot.sigmaFor(4.5) < Bot.sigmaFor(4) && Bot.sigmaFor(4.5) > Bot.sigmaFor(5)); assert.equal(Bot.sigmaFor(3), Bot.SIGMA[2]);
+  let seed = 7; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let pts = 0, darts = 0;
+  for (let i = 0; i < 60; i++) { const g = { mode: 'x01', cfg: { ...CFG, legs: 1 }, players: [{ id: 'a', bot: 6 }, { id: 'r', bot: 'auto', prior: 60 }], visits: [] }; const t = E.stats(Bot.playOut(g, rand))[1]; pts += t.points; darts += t.darts; }
+  const avg = pts / darts * 3; assert.ok(avg > 52 && avg < 68, 'Average des Rivalen ' + avg);
+});
+
+test('Computer spielt alle Partyspiele bis zum Ende', () => {
+  let seed = 3; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const [mode, cfg] of [['killer', { seed: 1, lives: 3, hit: 'D' }], ['killer', { seed: 2, lives: 5, hit: 'A' }], ['shanghai', { rounds: 7 }], ['halve', { start: 40 }]])
+    for (let i = 0; i < 5; i++) assert.equal(Bot.playOut({ mode, cfg: { ...cfg, seed: i }, players: [7, 6, 8, 'auto'].map((bot, k) => ({ id: 'b' + k, bot, prior: 70 })), visits: [] }, rand).over, true, mode);
+});

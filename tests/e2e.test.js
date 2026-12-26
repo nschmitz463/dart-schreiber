@@ -19,6 +19,7 @@ async function open(width = 360, height = 640, motion = 'reduce') {
   page.on('dialog', d => { page.problems.push('Browser-Popup: ' + d.message()); d.dismiss(); });
   page.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) page.problems.push('Netzwerkzugriff: ' + r.url()); });
   await page.goto(URL);
+  await page.evaluate(() => { db.settings.walkon = false; save('settings'); });   // der Walk-on hat einen eigenen Test
   // Darts wie auf der App: 'T20' heißt erst Triple, dann 20. Cricket hat eigene Tasten je Feld.
   page.throw = async (...darts) => {
     await page.waitForSelector('#pad .key');
@@ -501,7 +502,179 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.evaluate(() => { localStorage.setItem('schreiber.settings', JSON.stringify({ caller: true, lang: 'de' })); location.hash = '#/einstellungen'; });
     await p.reload();
     assert.deepEqual(await p.evaluate(() => [db.settings.voice, 'lang' in db.settings]), ['caller', false]);
-    await p.click('text=180 ausprobieren'); await p.waitForSelector('.fest.still');
+    await p.click('[data-k="try-180"]'); await p.waitForSelector('.fest.still');
+    await p.done();
+  });
+
+  /** Kurze Tondatei (WAV), ab Sekunde 30 laut */
+  const wav = seconds => {
+    const r = 8000, n = r * seconds, b = Buffer.alloc(44 + n * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(r, 24); b.writeUInt32LE(r * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 6) * (i > r * 30 ? 20000 : 900)), 44 + i * 2);
+    return b;
+  };
+
+  add('Walk-on: Name, Spitzname, eigenes Lied, weiter per Tippen oder Taste, abschaltbar', async () => {
+    const p = await open(390, 844);
+    await p.evaluate(() => { db.settings.walkon = true; save('settings'); location.hash = '#/spieler'; });
+    await p.click('.seat >> nth=0');
+    await p.fill('[data-k="nick"]', 'The Machine'); await p.keyboard.press('Tab');
+    await p.setInputFiles('[data-k="song-file"]', { name: 'Mein Lied.wav', mimeType: 'audio/wav', buffer: wav(70) });
+    await p.waitForSelector('.song-on:has-text("Mein Lied")');
+    const song = await p.evaluate(async () => { const q = db.players[0], r = await Songs.get(q.id); return [q.nick, q.song.name, Math.round(q.song.dur), q.song.start > 24 && q.song.start < 50, r.ch[0].length / r.rate, localStorage.getItem('schreiber.players').length < 2000]; });
+    assert.deepEqual(song, ['The Machine', 'Mein Lied', 70, true, 24, true]);
+    await p.locator('.song-on input[type=range]').evaluate(e => { e.value = 5; e.dispatchEvent(new Event('change')); });
+    await p.waitForFunction(() => db.players[0].song.start === 5);
+    await p.setInputFiles('[data-k="song-file"]', { name: 'kaputt.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('kein Ton') });
+    await p.waitForSelector('text=kann dein Browser nicht abspielen');
+    await p.evaluate(() => { window.played = []; const o = Sound.start.bind(Sound); Sound.start = (b, ...r) => { played.push(Math.round(b.duration)); return o(b, ...r); }; location.hash = '#/'; });
+    await p.click('text=Schnellstart');
+    await p.waitForSelector('.walk[aria-label="Walk-on: Spieler 1, The Machine"]');
+    assert.match(await p.textContent('.walk'), /„The Machine“/);
+    await p.waitForFunction(() => played.includes(24));
+    await p.click('.walk .fest-name');
+    await p.waitForSelector('.walk[aria-label="Walk-on: Spieler 2"]');
+    await p.waitForSelector('.walk', { state: 'detached', timeout: 6000 });
+    await p.throw('20'); assert.equal(await p.big(0), '481');
+    // zweites Match: Taste springt weiter, Escape beendet alles
+    await p.evaluate(() => { db.active.visits = []; db.active.undo = []; db.active.partial = []; gameState = null; location.hash = '#/'; });
+    await p.click('text=Schnellstart'); await p.waitForSelector('.walk'); await p.keyboard.press('Enter');
+    await p.waitForSelector('.walk[aria-label="Walk-on: Spieler 2"]'); await p.keyboard.press('Escape');
+    assert.equal(await p.locator('.walk').count(), 0);
+    await p.evaluate(() => { location.hash = '#/neu/x01/301'; });
+    await p.click('.switch:has-text("Walk-on")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.keys');
+    assert.equal(await p.locator('.walk').count(), 0);
+    await p.evaluate(() => { location.hash = '#/spieler'; }); await p.click('.seat >> nth=0'); await p.click('text=Entfernen');
+    assert.deepEqual(await p.evaluate(async () => [db.players[0].song, (await Songs.get(db.players[0].id)) ?? null]), [null, null]);
+    await p.done();
+  });
+
+  add('Computer wartet den Walk-on ab', async () => {
+    const p = await open();
+    await p.evaluate(() => { Object.assign(db.settings, { walkon: true, tempo: 'off' }); db.setup.x01 = { seats: [{ bot: 3 }, { id: db.players[0].id }] }; render(); });
+    await p.click('text=Schnellstart'); await p.waitForSelector('.walk[aria-label="Walk-on: Spieler 1"]');
+    await p.waitForTimeout(400);
+    assert.equal(await p.evaluate(() => db.active.visits.length), 0);
+    await p.click('text=Überspringen');
+    await p.waitForFunction(() => db.active.visits.length === 1);
+    await p.done();
+  });
+
+  add('Shows: Neun-Darter und Matchgewinn nacheinander, Big Fish, passende Rufe', async () => {
+    const p = await open(390, 844);
+    await p.evaluate(() => { window.calls = []; Sound.play = l => { calls.push(l.filter(x => typeof x === 'string').join(' ')); }; });
+    const label = () => p.getAttribute('.fest', 'aria-label');
+    await p.start(['Nico', 'Lea'], { legs: 1 });
+    await p.evaluate(() => { db.active.players[0].nick = 'The Machine'; for (let i = 0; i < 2; i++) for (const c of ['T20', 'T20', 'T20', 'S1', 'S1', 'S1']) throwDart(c); endShow(); for (const c of ['T20', 'T19', 'D12']) throwDart(c); });
+    await p.waitForSelector('.result');
+    assert.equal(await label(), 'Nico wirft einen Neun-Darter');
+    assert.equal(await p.locator('.nine-list span').count(), 9); assert.match(await p.textContent('.fest-nick'), /The Machine/);
+    await p.click('.fest'); assert.equal(await label(), 'Nico gewinnt das Match'); assert.match(await p.textContent('.fest-score'), /1 : 0/);
+    await p.click('.fest'); assert.equal(await p.locator('.fest').count(), 0);
+    assert.equal((await p.evaluate(() => calls)).at(-1), 'nine match');
+    assert.match(await p.textContent('.page'), /Neun-Darter1/);
+    await p.start(['Nico', 'Lea'], { start: 170, legs: 2 });
+    await p.throw('T20', 'T20', 'Bull');
+    assert.equal(await label(), 'Nico checkt 170, Big Fish');
+    assert.equal((await p.evaluate(() => calls)).at(-1), 'fish shot require 170');
+    await p.done();
+  });
+
+  add('Killer über die Oberfläche: Killer werden, Leben nehmen, Ausscheiden, Undo, Sieg', async () => {
+    const p = await open();
+    await p.click('a.item:has-text("Killer")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.prey');
+    await p.start(['Nico', 'Lea', 'Tom'], { lives: 3, hit: 'D' }, 'killer'); await p.waitForSelector('#pad.prey');
+    const hit = i => p.evaluate(i => live().p[i].num, i).then(n => p.click(`#pad [aria-label^="D${n},"]`)), lives = () => p.evaluate(() => live().p.map(q => q.lives));
+    await hit(1); await hit(0); await hit(1);
+    assert.deepEqual(await lives(), [3, 2, 3]); assert.match(await p.textContent('.toast'), /Nico ist jetzt Killer/);
+    await p.throw('Rest daneben'); await p.throw('Rest daneben');
+    await hit(1); await hit(1);
+    assert.equal(await p.locator('#pad.prey .key:not(.fn)').count(), 2);          // Lea ist raus, ihre Taste auch
+    assert.equal(await p.locator('.slab.out').count(), 1);
+    await p.click('.gtop [aria-label="Rückgängig"]'); assert.equal(await p.locator('.slab.out').count(), 0);
+    await hit(1); await hit(2);
+    assert.equal(await p.getAttribute('.slab.on', 'data-p'), '2');                // Lea wird übersprungen
+    await p.throw('Rest daneben'); await hit(2); await hit(2);
+    await p.waitForSelector('.result'); assert.match(await p.textContent('.result h1'), /Nico gewinnt/);
+    assert.match(await p.textContent('.page'), /Ausgeschaltet2/);
+    await p.start(['Nico', 'Lea'], { lives: 3, hit: 'A' }, 'killer'); await p.waitForSelector('#pad.keys');
+    await p.done();
+  });
+
+  add('Shanghai und Halve-It über die Oberfläche', async () => {
+    const p = await open();
+    await p.start(['Nico', 'Lea'], { rounds: 7 }, 'shanghai'); await p.waitForSelector('#pad.field');
+    await p.throw('Rest daneben'); await p.click('#pad [aria-label="T1"]'); await p.click('#pad [aria-label="D1"]'); await p.click('#pad [aria-label="1"]');
+    await p.waitForSelector('.result'); assert.match(await p.textContent('.result h1'), /Lea gewinnt/);
+    await p.start(['Nico'], { start: 40 }, 'halve'); await p.waitForSelector('#pad.field');
+    await p.click('#pad [aria-label="15"]'); await p.throw('Daneben', 'Daneben'); await p.throw('Rest daneben');
+    assert.equal(await p.big(0), '28'); assert.match(await p.textContent('.toast'), /fällt auf 28/);
+    await p.waitForSelector('#pad.keys');
+    assert.equal(await p.getAttribute('#pad [data-mul="2"]', 'aria-pressed'), 'true');   // Doppelrunde: Doppel ist vorgewählt
+    await p.click('#pad .key:text-is("D16")'); await p.click('#pad .key:text-is("D8")'); await p.click('#pad .key:text-is("Daneben")');
+    assert.equal(await p.big(0), '76');
+    for (let i = 0; i < 6; i++) await p.evaluate(() => { for (let k = 0; k < 3; k++) throwDart('M'); });
+    await p.waitForSelector('.result'); assert.match(await p.textContent('.result'), /Geschafft/);
+    await p.done();
+  });
+
+  add('Teams 2 gegen 2: Einrichten, Wurfreihenfolge, Werte je Person, Statistik', async () => {
+    const p = await open();
+    await p.evaluate(() => { db.players = ['Nico', 'Lea', 'Tom', 'Ida'].map((name, i) => ({ id: 'q' + i, name, color: COLORS[i][0], fav: 0 })); save('players'); db.setup = {}; location.hash = '#/neu/x01/301'; });
+    await p.click('.switch:has-text("Teams")'); assert.match(await p.textContent('.err'), /genau 4 Spieler/);
+    await p.click('.pick:has-text("Tom")'); await p.click('.pick:has-text("Ida")'); await p.click('.switch:has-text("Teams")');
+    assert.equal(await p.locator('.team-head').count(), 2);
+    await p.click('[data-k="Legs-"]'); await p.click('[data-k="Legs-"]'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.keys');
+    assert.equal(await p.locator('.slab').count(), 2); assert.equal(await p.textContent('.slab.on u.now'), 'Nico');
+    await p.throw('T20', 'T20', 'T20', '1', '1', '1');
+    assert.equal(await p.textContent('.slab.on u.now'), 'Lea');
+    await p.throw('T20', '20', '9', '1', '1', '1'); assert.equal(await p.big(0), '32');
+    await p.throw('D16'); await p.waitForSelector('.result');
+    assert.match(await p.textContent('.result h1'), /Nico & Lea gewinnen/);
+    assert.match(await p.textContent('.page'), /Jeder für sich/);
+    await p.evaluate(() => { filter.player = 'q1'; location.hash = '#/statistik'; }); await p.waitForSelector('.kpis');
+    assert.match(await p.textContent('.page'), /Spiele1Siege1Average89,00/);
+    await p.done();
+  });
+
+  add('Doppel-Statistik: Quote je Doppel, bestes Doppel, Lieblingsdoppel übernehmen', async () => {
+    const p = await open();
+    await p.evaluate(() => {
+      const me = db.players[0], add = (start, visits, i) => db.history.push({ id: 'd' + i, at: Date.now() - i * 1000, end: 1, mode: 'x01', cfg: { ...MODE.x01.cfg, start, legs: 1 }, players: [{ ...me }], visits: visits.map(x => ({ x })) });
+      for (let i = 0; i < 6; i++) add(32, [['M', 'D16']], i);
+      for (let i = 6; i < 10; i++) add(40, [['M', 'M', 'M'], ['D20']], i);
+      save('history'); location.hash = '#/statistik';
+    });
+    await p.waitForSelector('.dbl');
+    assert.match(await p.textContent('.dbl li >> nth=0'), /D20.*25 %.*4 von 16/); assert.match(await p.textContent('.dbl li >> nth=1'), /D16.*50 %.*6 von 12/);
+    assert.match(await p.textContent('.kpis.two'), /Dein bestes DoppelD16 50 %Am schwächstenD20 25 %/);
+    await p.click('text=D16 als Lieblingsdoppel nehmen');
+    assert.equal(await p.evaluate(() => db.players[0].fav), 16);
+    await p.done();
+  });
+
+  add('Rivale: startet mit deinem Average und wirft von selbst', async () => {
+    const p = await open();
+    await p.evaluate(() => {
+      db.settings.tempo = 'off';
+      for (let i = 0; i < 3; i++) db.history.push({ id: 'r' + i, at: i + 1, end: 1, mode: 'x01', cfg: { ...MODE.x01.cfg, start: 301, legs: 1 }, players: [{ ...db.players[0] }], visits: [['T20', '20', '20'], ['T20', '20', '20'], ['T17', '10', 'D20']].map(x => ({ x: x.map(c => (/^\d/.test(c) ? 'S' + c : c)) })) });
+      location.hash = '#/neu/x01/501';
+    });
+    await p.click('[aria-label="Spieler 2 entfernen"]'); await p.click('.pick:has-text("Rivale")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.keys');
+    assert.equal(await p.evaluate(() => Math.round(db.active.players[1].prior)), 100);
+    await p.throw('20', '20', '20'); await p.waitForFunction(() => db.active.visits.length === 2);
+    assert.equal(await p.textContent('.slab[data-p="1"] .who b'), 'Rivale');
+    await p.done();
+  });
+
+  add('Partyspiele passen in jedem Design auf 360 px', async () => {
+    const p = await open();
+    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5]]) {
+      await p.evaluate(d => { db.settings.design = d; applyTheme(); }, design);
+      await p.start(['Maximilian', 'Lea', 'Christopher', 'Tom', 'Ida', 'Jo', 'Kim', 'Ben'].slice(0, n), cfg, mode); await p.waitForTimeout(40);
+      const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, over: Math.max(0, Math.round(document.querySelector('#pad').getBoundingClientRect().bottom - innerHeight)), low: [...document.querySelectorAll('#pad .key')].filter(k => k.getBoundingClientRect().height < 48).length }));
+      assert.deepEqual(r, { x: 0, over: 0, low: 0 }, `${design} ${mode} ${n}`);
+    }
     await p.done();
   });
 
