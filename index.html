@@ -516,7 +516,7 @@ dialog.sheet header { position: sticky; top: 0; z-index: 1; display: flex; justi
   .darts { height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; }
+  :root:not([data-motion="full"]) :is(*, *::before, *::after) { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; }
 }
 
 /* ============================================================================
@@ -861,9 +861,9 @@ dialog.sheet header { position: sticky; top: 0; z-index: 1; display: flex; justi
 .pal svg { width: 100%; }
 .pal span { display: block; padding: 3px 2px 12px; }
 .pal[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); }
-
 /* ============================================================================
-   DIE 180: Takt wie der Ruf (one 0, hundred .35, and 1.02, eigh 1.36, ty 2.54 s)
+   SHOWS: Aufbau und Bewegung. Die Zeiten setzt shows.js je Teil über --at,
+   Blitz, Ring und Wackeln löst es passend zur Stimme aus.
    ========================================================================== */
 .fest { --fbg: #050907; --f1: var(--ring-a); --f2: var(--sisal); --fink: #fff; position: fixed; inset: 0; z-index: 50; overflow: hidden; display: grid; place-items: center; background: var(--fbg); color: var(--fink); cursor: pointer; user-select: none; -webkit-user-select: none; animation: fest-out .45s ease-in calc(var(--ms, 5600ms) - 450ms) forwards; }
 [data-palette="bernstein"] .fest { --fbg: #120b06; } [data-palette="polar"] .fest { --fbg: #04101a; } [data-palette="kreide"] .fest { --fbg: #0e0f10; }
@@ -872,68 +872,78 @@ dialog.sheet header { position: sticky; top: 0; z-index: 1; display: flex; justi
 [data-design="geraet"] .fest { --fbg: #1c1d21; --f1: #ff5a1f; --f2: #fbfbfc; }
 .fest > * { position: absolute; }
 .fest canvas { inset: 0; width: 100%; height: 100%; }
-/* Scheinwerfer drehen langsam, ab "eigh" schneller */
-.fest-light { left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax; opacity: 0; background: repeating-conic-gradient(color-mix(in srgb, var(--f1) 30%, transparent) 0 7deg, transparent 7deg 24deg, color-mix(in srgb, var(--f2) 22%, transparent) 24deg 30deg, transparent 30deg 45deg); -webkit-mask: radial-gradient(closest-side, #000 0, rgba(0, 0, 0, .55) 30%, transparent 62%); mask: radial-gradient(closest-side, #000 0, rgba(0, 0, 0, .55) 30%, transparent 62%); animation: fest-spin 14s linear infinite, fest-light var(--ms, 5600ms) linear forwards; }
-.fest-flash { inset: 0; background: #fff; opacity: 0; animation: fest-flash 2.8s linear 1.34s forwards; }
-.fest-in { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2.2vmin; width: 100%; container-type: inline-size; animation: fest-shake .6s linear 1.36s, fest-shake .8s linear 2.54s; }
+/* Ein Verlauf zur Grundfarbe statt einer Maske: Das Licht dreht sich so auch auf großen Bildschirmen flüssig. */
+.fest-light { left: 50%; top: 50%; width: 164vmax; height: 164vmax; margin: -82vmax; opacity: 0; will-change: transform; background: radial-gradient(closest-side, transparent 0, color-mix(in srgb, var(--fbg) 45%, transparent) 48%, var(--fbg) 98%), repeating-conic-gradient(color-mix(in srgb, var(--f1) 30%, transparent) 0 7deg, transparent 7deg 24deg, color-mix(in srgb, var(--f2) 22%, transparent) 24deg 30deg, transparent 30deg 45deg); animation: fest-spin 14s linear infinite, fest-light var(--ms, 5600ms) linear forwards; }
+.fest-flash { inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.fest-rings { inset: 0; pointer-events: none; }
+.fest-rings i { position: absolute; left: 50%; top: 44%; width: 150vmax; height: 150vmax; margin: -75vmax; border-radius: 50%; border: 2.6vmin solid var(--f1); }
+.fest-fit { width: 100%; }
+.fest-in { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2.2vmin; width: 100%; container-type: inline-size; }
+:is(.fest-darts, .nine-list) span { background: var(--f2); color: var(--fbg); text-align: center; animation: fest-dart .26s cubic-bezier(.2, 1.4, .4, 1) var(--at) both; }
 .fest-darts { display: flex; gap: 2.4vmin; }
-.fest-darts span { padding: 1.5vmin 3vmin; border-radius: 2.4vmin; background: var(--f2); color: var(--fbg); font: 800 clamp(22px, 5.4vmin, 60px)/.8 var(--num); animation: fest-dart .28s cubic-bezier(.2, 1.5, .4, 1) both; }
-.fest-darts span:nth-child(1) { animation-delay: .02s; } .fest-darts span:nth-child(2) { animation-delay: .34s; } .fest-darts span:nth-child(3) { animation-delay: 1s; }
-.fest-num { display: flex; color: var(--f1); font: 800 min(46cqw, 52vh)/.78 var(--num); animation: fest-grow 2.9s cubic-bezier(.2, .8, .3, 1) 1.36s forwards; }
-.fest-num span { animation: fest-slam .32s cubic-bezier(.2, 1.3, .4, 1) both; }
-.fest-num span:nth-child(1) { animation-delay: .03s; } .fest-num span:nth-child(2) { animation-delay: .35s; } .fest-num span:nth-child(3) { animation-delay: 1.02s; }
-.fest-word { display: grid; justify-items: center; white-space: nowrap; font: 800 min(7.4cqw, 5vh)/1.1 var(--num); }
+.fest-darts span { padding: 1.5vmin 3vmin; border-radius: 2.4vmin; font: 800 clamp(22px, 5.4vmin, 60px)/.8 var(--num); }
+.nine-list { display: grid; grid-template-columns: repeat(3, auto); gap: 1.4vmin 2vmin; }
+.nine-list span { padding: 1.5vmin 2.4vmin; border-radius: 2vmin; font: 800 clamp(22px, 5vmin, 52px)/.85 var(--num); }
+@media (orientation: landscape) { .nine-list { grid-template-columns: repeat(9, auto); } }
+.fest-num { display: flex; color: var(--f1); font: 800 min(calc(84cqw / (3 * var(--dw))), 48vh)/.78 var(--num); animation: fest-breathe .9s ease-in-out 1.4s infinite alternate; }
+.fest-num span { animation: fest-slam .3s cubic-bezier(.2, 1.3, .4, 1) var(--at) both; }
+.fest-word { display: grid; justify-items: center; max-width: 100%; white-space: nowrap; font: 800 min(7.4cqw, 5vh)/1.1 var(--num); }
 .fest-word > * { display: block; min-height: 1em; font-weight: 800; line-height: 1; } .fest-word b { font-size: min(calc(92cqw / (var(--wl, 16) * var(--dw))), 13vh); color: var(--f1); }
-.fest-who { font: 700 clamp(18px, 4vmin, 40px)/1.2 var(--txt); animation: fest-dart .3s ease-out 1.5s both; }
-.fest.still { animation: none; } .fest.still .fest-light { display: none; }
-.fest-nick { font: 800 clamp(20px, min(9cqw, 6vh), 72px)/1.05 var(--num); color: var(--f2); max-width: 94cqw; text-align: center; animation: fest-dart .3s ease-out 1.6s both; }
+.fest-who { font: 700 clamp(18px, 4vmin, 40px)/1.2 var(--txt); animation: fest-rise .35s ease-out var(--at) both; }
+.fest-nick { font: 800 clamp(20px, min(9cqw, 6vh), 72px)/1.05 var(--num); color: var(--f2); max-width: 94cqw; text-align: center; animation: fest-rise .35s ease-out var(--at) both; }
 .fest-name { font: 800 min(calc(94cqw / (var(--len) * var(--dw) * 1.12)), 25vh)/.92 var(--num); color: var(--f1); white-space: nowrap; max-width: 100%; }
-/* Big Fish: Wasser steigt, der Fisch springt über die Zahl */
+.fest.still { animation: none; } .fest.still .fest-light, .fest.still .fest-rings { display: none; }
+
+/* Big Fish: Der Schwarm steigt aus dem Wasser. Hinter der vorderen Welle taucht der Fisch auf und wieder ein. */
 .fest-fish { --f1: #6fe3ff !important; --f2: #ffd23f !important; --fbg: #03202e !important; --fink: #fff !important; }
-.fest-sea { left: 0; right: 0; bottom: 0; height: 21vh; animation: sea-up 1.6s ease-out both; }
-.fest-sea i { position: absolute; inset: 0 -20%; background: radial-gradient(circle at 50% 0, transparent 0 31px, #0b6d92 32px) 0 0 / 88px 60px repeat-x, linear-gradient(#0b6d92, #0b6d92) 0 58px / 100% 100% no-repeat; opacity: .75; animation: sea-roll 3.2s linear infinite; }
-.fest-sea i + i { top: 26px; opacity: .9; filter: brightness(.72); animation-duration: 4.6s; animation-direction: reverse; }
-.fish-svg { position: absolute; left: 50%; top: 50%; width: min(46cqw, 44vh); overflow: visible; z-index: 2; animation: fish-jump 2.1s cubic-bezier(.35, 0, .65, 1) 2.15s both; }
-.fish-svg path { fill: var(--f2); fill-rule: evenodd; stroke: var(--fbg); stroke-width: 3; }
+@media (orientation: portrait) { .fest-fish { --sea: 300vw; } }
+.wave { left: calc(var(--sea, 144vw) / -7 - 1vw); bottom: 0; width: var(--sea, 144vw); height: 17vh; overflow: visible; animation: sea-up 1.1s cubic-bezier(.2, .8, .3, 1) both, sea-roll 2.6s linear infinite; }
+.wave path { fill: #0a5674; stroke: #2fa9cf; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.wave.back { height: 20vh; animation-duration: 1.4s, 4.2s; animation-direction: normal, reverse; } .wave.back path { fill: #07415a; stroke: #17779a; }
+.fish { --w: min(46vw, 40vh); --x0: 8vw; --x1: 88vw; --top: 17vh; inset: 0; pointer-events: none; }
+.fish > div { position: absolute; left: 0; top: 0; animation: fish-x 1.7s linear 2.38s both; }
+.fish svg { position: absolute; width: var(--w); left: calc(var(--w) / -2); top: calc(var(--w) * -.27); overflow: visible; animation: fish-y 1.7s 2.38s both, fish-turn 1.7s ease-in-out 2.38s both; }
+.fish.two { --w: min(30vw, 24vh); --x0: 20vw; --x1: 76vw; --top: 44vh; transform: scaleX(-1); } .fish.two > div { animation-duration: 1.2s; animation-delay: 4.5s; } .fish.two svg { animation-duration: 1.2s; animation-delay: 4.5s; }
+.fish path, .fish circle { stroke: #0b2a38; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.fish-body { fill: #ffc62e; } .fish-belly { fill: #ffe9a6; stroke: none !important; } .fish-tail, .fish-fin { fill: #ff8b3d; } .fish-line { fill: none; } .fish-eye { fill: #fff; } .fish-spot { fill: #0b2a38; }
+.fish.two .fish-body { fill: #6fe3ff; } .fish.two .fish-belly { fill: #dcf8ff; } .fish.two :is(.fish-tail, .fish-fin) { fill: #2f9fd0; }
+.fish-tail { transform-origin: 58px 60px; animation: fish-tail .16s ease-in-out infinite alternate; }
+.fest.still .fish { display: none; } .fest.still .wave { animation: none; }
+
 /* Neun-Darter */
 .fest-nine { --f1: #ffcf3a !important; --f2: #fff3c9 !important; --fbg: #100b02 !important; --fink: #fff !important; }
-.nine-list { display: grid; grid-template-columns: repeat(3, auto); gap: 1.2vmin 2vmin; }
-.nine-list span { padding: 1.2vmin 2.6vmin; border-radius: 2vmin; background: var(--f2); color: var(--fbg); text-align: center; font: 800 clamp(20px, 4.8vmin, 50px)/.85 var(--num); animation: fest-dart .26s cubic-bezier(.2, 1.5, .4, 1) both; }
-.fest-num.solo span:nth-child(1) { animation-delay: 1.18s; }
+.fest-nine .fest-num { font-size: min(96cqw, 42vh); }
+
 /* Matchgewinn */
-.fest-cup { width: min(26cqw, 18vh); fill: none; stroke: var(--f2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: fest-slam .4s cubic-bezier(.2, 1.3, .4, 1) .05s both; }
-.fest-win .fest-name { animation: fest-slam .36s cubic-bezier(.2, 1.3, .4, 1) .3s both, fest-grow 2.6s ease-out 1.5s forwards; } .fest-win .fest-nick { animation-delay: .7s; }
-.fest-score { font: 800 min(13cqw, 9vh)/1 var(--num); animation: fest-dart .3s ease-out .9s both; }
+.fest-cup { width: min(30cqw, 19vh); overflow: visible; fill: none; stroke: var(--f2); stroke-width: 8; stroke-linecap: round; animation: fest-slam .35s cubic-bezier(.2, 1.3, .4, 1) both; } .fest-cup .full { fill: var(--f2); stroke: none; }
+.fest-win .fest-name { animation: fest-slam .32s cubic-bezier(.2, 1.3, .4, 1) var(--at) both; }
+.fest-score { font: 800 min(13cqw, 9vh)/1 var(--num); animation: fest-rise .35s ease-out var(--at) both; }
+
 /* Walk-on: Scheinwerfer suchen, dann Name */
 .walk { cursor: pointer; animation: fest-out .4s ease-in calc(var(--ms) - 400ms) forwards; }
-.walk-beams { inset: 0; } .walk-beams i { position: absolute; top: -12vh; left: 50%; width: 46vmax; height: 150vh; margin-left: -23vmax; transform-origin: 50% 0; background: linear-gradient(color-mix(in srgb, var(--f1) 62%, transparent), transparent 82%); clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%); mix-blend-mode: screen; opacity: .5; animation: beam 3.4s ease-in-out infinite alternate; }
-.walk-beams i:nth-child(1) { left: 4%; --a: -34deg; --b: 6deg; } .walk-beams i:nth-child(2) { left: 24%; --a: 20deg; --b: -22deg; animation-duration: 2.7s; } .walk-beams i:nth-child(3) { left: 42%; --a: -16deg; --b: 24deg; animation-duration: 4.1s; } .walk-beams i:nth-child(4) { left: 60%; --a: 26deg; --b: -14deg; animation-duration: 3.1s; } .walk-beams i:nth-child(5) { left: 78%; --a: -10deg; --b: 28deg; animation-duration: 2.5s; } .walk-beams i:nth-child(6) { left: 96%; --a: 34deg; --b: -8deg; animation-duration: 3.8s; }
-.walk-beams i:nth-child(even) { background: linear-gradient(color-mix(in srgb, var(--f2) 50%, transparent), transparent 82%); }
-.walk .fest-in { animation: fest-shake .6s linear var(--at); }
-.walk .fest-flash { animation: walk-flash .5s linear var(--at) both; }
 .walk-hello { font: 700 clamp(17px, 4.4cqw, 34px)/1.2 var(--txt); animation: fest-dart .5s ease-out .15s both; }
 .walk .fest-name span { display: inline-block; animation: fest-slam .3s cubic-bezier(.2, 1.3, .4, 1) both; }
-.walk .fest-nick { animation-delay: calc(var(--at) + .55s); }
 .walk-facts { display: flex; justify-content: center; gap: 5cqw; margin-top: 2vh; animation: fest-dart .4s ease-out calc(var(--at) + 1s) both; } .walk-facts div { text-align: center; } .walk-facts dt { font-size: clamp(13px, 2.4cqw, 20px); opacity: .8; } .walk-facts dd { font: 800 clamp(24px, 6cqw, 54px)/1.05 var(--num); }
 .walk-bar { left: 0; right: 0; bottom: 0; height: 5px; } .walk-bar i { display: block; height: 100%; background: var(--f1); transform-origin: 0 50%; animation: walk-bar calc(var(--ms) - 200ms) linear both; }
 .walk-skip { right: 14px; bottom: calc(20px + env(safe-area-inset-bottom)); min-height: 46px; padding: 0 20px; border-radius: 23px; background: rgba(0, 0, 0, .45); color: #fff; font-weight: 700; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
 .walk-skip:focus-visible { outline-color: #fff; }
 [data-design="duell"] .walk .fest-nick { color: var(--pd); }
-.fest.still .fest-sea, .fest.still .fest-sea i { animation: none; } .fest.still .fish-svg { display: none; } .fest.still .walk-beams { display: none; }
-@keyframes beam { from { transform: rotate(var(--a)); } to { transform: rotate(var(--b)); } }
-@keyframes walk-flash { 0% { opacity: 0; } 8% { opacity: .85; } 100% { opacity: 0; } }
+@media (max-height: 480px) { .walk .fest-in { gap: 1.4vmin; } .walk .fest-name { font-size: min(calc(94cqw / (var(--len) * var(--dw) * 1.12)), 30vh); } .walk .fest-nick { font-size: 24px; } }
+
 @keyframes walk-bar { from { transform: scaleX(0); } }
 @keyframes sea-up { from { transform: translateY(24vh); } }
-@keyframes sea-roll { to { transform: translateX(88px); } }
-@keyframes fish-jump { 0% { transform: translate(-150%, 90%) rotate(-52deg); opacity: 0; } 8% { opacity: 1; } 50% { transform: translate(-50%, -190%) rotate(4deg); } 92% { opacity: 1; } 100% { transform: translate(60%, 90%) rotate(58deg); opacity: 0; } }
-@media (max-height: 480px) { .fest-in { gap: 1.4vmin; } .fest-num { font-size: min(46cqw, 40vh); } .nine-list { grid-template-columns: repeat(9, auto) !important; } .fest-name { font-size: min(calc(94cqw / (var(--len) * var(--dw) * 1.12)), 30vh); } .fest-cup { width: 13vh; } .fest-word b { font-size: min(calc(92cqw / (var(--wl, 16) * var(--dw))), 11vh); } .fest-who, .fest-nick { font-size: 19px; } }
+@keyframes sea-roll { to { translate: calc(var(--sea, 144vw) / 7) 0; } }
+@keyframes fish-x { from { transform: translateX(var(--x0)); } to { transform: translateX(var(--x1)); } }
+/* Wurfparabel: gleichmäßig zur Seite, nach oben langsamer, nach unten schneller */
+@keyframes fish-y { 0% { translate: 0 114vh; animation-timing-function: cubic-bezier(.33, .67, .67, 1); } 50% { translate: 0 var(--top); animation-timing-function: cubic-bezier(.33, 0, .67, .33); } 100% { translate: 0 114vh; } }
+@keyframes fish-turn { from { rotate: -68deg; } to { rotate: 68deg; } }
+@keyframes fish-tail { from { transform: scaleX(1.06) skewY(-7deg); } to { transform: scaleX(.86) skewY(7deg); } }
 @keyframes fest-spin { to { transform: rotate(1turn); } }
-@keyframes fest-light { 0% { opacity: 0; } 22% { opacity: .35; } 27%, 88% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes fest-flash { 0% { opacity: .85; } 12%, 41% { opacity: 0; } 43% { opacity: .6; } 56%, 100% { opacity: 0; } }
+@keyframes fest-light { 0% { opacity: 0; } 4% { opacity: .4; } 22% { opacity: .5; } 27%, 90% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fest-dart { from { transform: translateY(-34vh) scale(1.6); opacity: 0; } }
+@keyframes fest-rise { from { transform: translateY(40%); opacity: 0; } }
 @keyframes fest-slam { from { transform: scale(3.4); opacity: 0; } }
-@keyframes fest-grow { 0% { transform: none; } 12% { transform: scale(1.14); } 40% { transform: scale(1.05); } 48% { transform: scale(1.18); } 100% { transform: scale(1.06); } }
-@keyframes fest-shake { 0%, 100% { transform: none; } 12% { transform: translate(-2.2vmin, 1.4vmin) rotate(-.8deg); } 30% { transform: translate(2vmin, -1.2vmin) rotate(.7deg); } 50% { transform: translate(-1.5vmin, -.8vmin) rotate(-.4deg); } 72% { transform: translate(1vmin, .6vmin) rotate(.2deg); } }
+@keyframes fest-breathe { to { transform: scale(1.035); } }
 @keyframes fest-out { to { opacity: 0; } }
 </style>
 </head>
@@ -1869,7 +1879,7 @@ function tints(players) {
 }
 const tintCss = t => ['p', 'pk', 'pi', 'pa', 'pd', 'pdi', 'th', 'thi', 'r1', 'r2'].map((k, i) => `--${k}:${t[i]}`).join(';');
 const DEFAULTS = {
-  settings: { design: 'klassisch', palette: 'gruen', theme: 'dark', help: true, fx: true, walkon: true, caller: true, voice: 'caller', volume: .8, tempo: 'normal', input: 'keys' },
+  settings: { design: 'klassisch', palette: 'gruen', theme: 'dark', motion: false, help: true, fx: true, walkon: true, caller: true, voice: 'caller', volume: .8, tempo: 'normal', input: 'keys' },
   players: () => [{ id: uid(), name: 'Spieler 1', color: COLORS[0][0], fav: 0 }, { id: uid(), name: 'Spieler 2', color: COLORS[1][0], fav: 0 }],
   history: () => [], active: () => null, tours: () => [], setup: () => ({})
 };
@@ -1919,7 +1929,7 @@ function loadAll() {
 const barColor = c => { const m = $('meta[name="theme-color"]'); if (m.content !== c) m.content = c; };
 const applyTheme = () => {
   const { design, theme, palette } = db.settings, root = document.documentElement;
-  Object.assign(root.dataset, { design, palette, theme: design === 'klassisch' ? theme : 'dark' });
+  Object.assign(root.dataset, { design, palette, motion: db.settings.motion ? 'full' : 'auto', theme: design === 'klassisch' ? theme : 'dark' });
   barColor(getComputedStyle(root).getPropertyValue('--bg').trim());
 };
 
@@ -1934,7 +1944,7 @@ const Sound = {
     try {
       if (!this.ctx && window.AudioContext) { this.ctx = new AudioContext(); this.wire(); }
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-      if (db.settings.caller || db.settings.fx) ['v180', 'menge', 'require', 'match'].forEach(n => this.clip(n));
+      if (db.settings.caller || db.settings.fx) ['v180', 'menge', 'require', 'match', 'fish', 'nine'].forEach(n => this.clip(n));
       if (db.settings.caller && db.settings.voice !== 'caller' && window.speechSynthesis && !this.primed) { this.primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }
     } catch { /* Ton ist verzichtbar */ }
   },
@@ -2008,41 +2018,38 @@ const Sound = {
   }
 };
 const T = (de, en) => (db.settings.voice === 'de' ? de : en);
-const CALL_180 = 4100;                                      // so lange dauert der Ruf, in Millisekunden
 
-/** Ansage nach einer Aufnahme: Punkte, dann der Rest des nächsten Spielers im Finishbereich. */
+/** Spricht mit der gewählten Stimme: der Caller die Clips, das Gerät den Text. */
+function speak(clips, text) {
+  if (!db.settings.caller || !clips.length) return;
+  if (db.settings.voice === 'caller' && Sound.ctx) Sound.play(clips); else Sound.say(text.join('. '));
+}
+/** Ansage nach einer Aufnahme. Was eine Show ruft (feats), bleibt hier weg. */
 function announce(S, row, feats = []) {
-  if (!db.settings.caller) return;
-  const clips = [], text = [], who = Engine.personOf(S, row).name, has = k => feats.some(f => f[0] === k), max = has('180'), side = i => S.players[i].name;
+  const clips = [], text = [], who = Engine.personOf(S, row).name, side = i => S.players[i].name;
   const add = (c, t) => { clips.push(...(clips.length ? [.32] : []), ...c); if (t) text.push(t); };
-  const shot = (won, i) => add([won ? 'match' : 'shot'], 'Game Shot' + (won ? T(' und das Match, ', ' and the match, ') + side(i) : ''));
-  if (max) clips.push('v180');
+  const shot = (won, i) => { if (!feats.length) add([won ? 'match' : 'shot'], 'Game Shot' + (won ? T(' und das Match, ', ' and the match, ') + side(i) : '')); else if (!won) add(['shot'], 'Game Shot'); };
+  const score = () => { if (!feats.length) add([row.scored === 180 ? 'v180' : String(row.scored)], row.scored === 0 ? T('Null', 'No score') : String(row.scored)); };
   if (S.mode === 'x01') {
-    if (row.bust) add(['bust'], 'Bust');
-    else if (row.check) {
-      if (has('nine')) add(['nine'], T('Neun Darts', 'Nine darts')); else if (has('fish')) add(['fish'], T('170, Big Fish', '170, the big fish')); else if (!max) add([String(row.scored)], String(row.scored));
-      shot(S.over, row.p);
-    } else if (!max) add([String(row.scored)], row.scored === 0 ? T('Null', 'No score') : String(row.scored));
-    if (!S.over) {
-      const q = S.p[S.active], next = Engine.person(S).name;
-      if (q.isIn && q.rest <= Engine.maxFinish(S.cfg.out) && Engine.canFinish(q.rest, 3, S.cfg.out))
-        add(['require', String(q.rest)], S.p.length > 1 ? next + T(', Rest ', ', you require ') + q.rest : T('Rest ', 'You require ') + q.rest);
-    }
+    if (row.bust) add(['bust'], 'Bust'); else { score(); if (row.check) shot(S.over, row.p); }
   } else if (S.mode === 'cricket') { if (row.win >= 0) shot(S.over, row.win); }
   else if (S.mode === 'killer') {
     const gone = row.before.map((l, i) => (l && !row.lives[i] ? i : -1)).filter(i => i >= 0);
-    if (row.killer && !row.armed) add(['killer'], who + T(' ist Killer', ' is a killer'));
+    if (row.killer && !row.armed && !S.over) add(['killer'], who + T(' ist Killer', ' is a killer'));
     if (S.over && S.winner !== null) shot(true, S.winner);
     else if (gone.length) add(['out'], gone.map(side).join(T(' und ', ' and ')) + T(' ist raus', ' is out'));
     else if (row.took || row.lost) add(['life'], T('Leben verloren', 'Life lost'));
-  } else if (S.mode === 'shanghai' || S.mode === 'halve' || S.mode === 'score') {
-    if (row.shanghai) add(['shanghai'], 'Shanghai'); else if (row.halved) add(['halved'], T('Halbiert', 'Halved')); else if (!max) add([String(row.scored)], row.scored === 0 ? T('Null', 'No score') : String(row.scored));
-  } else if (has('fish')) add(['fish'], T('170, Big Fish', '170, the big fish'));
+  } else if (!feats.length && ['shanghai', 'halve', 'score'].includes(S.mode)) { if (row.shanghai) add(['shanghai'], 'Shanghai'); else if (row.halved) add(['halved'], T('Halbiert', 'Halved')); else score(); }
   if (S.over && !['x01', 'cricket', 'killer'].includes(S.mode)) { if (S.winner !== null && S.p.length > 1) shot(true, S.winner); else add(['done'], T('Beendet', 'Practice complete')); }
-  if (!clips.length) return;
-  if (db.settings.voice === 'caller' && Sound.ctx) return void Sound.play(clips);
-  if (max && Sound.ctx) { Sound.play(['v180']); if (text.length) Sound.later = setTimeout(() => Sound.say(text.join('. ')), CALL_180); return; }
-  Sound.say((max ? T('Einhundertachtzig', 'One hundred and eighty') + '. ' : '') + text.join('. '));
+  const next = nextCall(S); if (next && !feats.length) add(...next);
+  return { clips, text, next };
+}
+/** Rest der Person am Wurf, wenn sie checken kann */
+function nextCall(S) {
+  if (S.over || S.mode !== 'x01') return null;
+  const q = S.p[S.active];
+  if (!q.isIn || q.rest > Engine.maxFinish(S.cfg.out) || !Engine.canFinish(q.rest, 3, S.cfg.out)) return null;
+  return [['require', String(q.rest)], S.p.length > 1 ? Engine.person(S).name + T(', Rest ', ', you require ') + q.rest : T('Rest ', 'You require ') + q.rest];
 }
 
 /* ---------- Dialoge ---------- */
@@ -2166,24 +2173,49 @@ function makePickable(el, onPick) {
 /* ============================================================================
    SHOWS: 180, Big Fish, Neun-Darter, Matchgewinn, Walk-on
    ========================================================================== */
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Will das Gerät keine Bewegung, gibt es Standbilder, außer man schaltet die Animationen in den Optionen frei. */
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => lessMotion() && !db.settings.motion;
 
-/** Konfetti auf einer Zeichenfläche. burst(Anzahl, x, y, Richtung) in Bildanteilen, ohne Richtung nach allen Seiten. */
-function confetti(canvas, colors, float) {
-  const g = canvas.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), W = canvas.width = innerWidth * k, H = canvas.height = innerHeight * k, u = Math.min(W, H * .7) / 400, bits = [];
+/**
+ * Teilchen auf einer Zeichenfläche. burst(Anzahl, x, y, Richtung, Form) in Bildanteilen, ohne Richtung nach allen
+ * Seiten. Formen: 'paper' Konfetti, 'bubble' steigende Blasen, 'drop' Wassertropfen, 'spark' Funken eines Feuerwerks.
+ */
+function confetti(canvas, colors) {
+  const g = canvas.getContext('2d'), k = Math.min(2, devicePixelRatio || 1, Math.sqrt(3e6 / (innerWidth * innerHeight))), W = canvas.width = innerWidth * k, H = canvas.height = innerHeight * k, u = Math.min(W, H * .7) / 400, tall = H / W > 1.2 ? 1.25 : 1;
+  const SPEED = { paper: [6, 15], bubble: [2, 6], drop: [5, 13], spark: [3, 10] }; let bits = [];
+  const clear = c => (/^#\w{6}$/.test(c) ? c + '00' : 'transparent');
+  // Scheinwerfer: Platz am oberen Rand, Winkel von und bis in Grad, Dauer eines Schwenks in ms
+  const LAMPS = [[.04, -34, 6, 3400], [.24, 20, -22, 2700], [.42, -16, 24, 4100], [.6, 26, -14, 3100], [.78, -10, 28, 2500], [.96, 34, -8, 3800]];
   return {
-    burst(n, x, y, dir) {
+    beams(t) {
+      const len = H * 1.35, wide = Math.max(W, H) * .2;
+      g.globalCompositeOperation = 'lighter';
+      LAMPS.forEach(([x, a, b, ms], i) => {
+        const w = (a + (b - a) * (1 - Math.cos(t / ms * Math.PI)) / 2) * Math.PI / 180, col = colors[i % 2], grad = g.createLinearGradient(0, 0, 0, len * .85);
+        grad.addColorStop(0, col); grad.addColorStop(1, clear(col));
+        g.save(); g.translate(x * W, -.08 * H); g.rotate(w); g.globalAlpha = i % 2 ? .2 : .3; g.fillStyle = grad;
+        g.beginPath(); g.moveTo(-wide * .06, 0); g.lineTo(wide * .06, 0); g.lineTo(wide, len); g.lineTo(-wide, len); g.fill(); g.restore();
+      });
+      g.globalCompositeOperation = 'source-over';
+    },
+    burst(n, x, y, dir, form = 'paper') {
+      const [lo, more] = SPEED[form];
       for (let i = 0; i < n; i++) {
-        const a = dir === undefined ? Math.random() * 6.283 : dir + (Math.random() - .5) * 1.1, v = (dir === undefined ? 2 + Math.random() * 9 : 6 + Math.random() * 15) * u * (H / W > 1.2 ? 1.25 : 1) * (float ? .45 : 1);
-        bits.push({ x: x * W, y: y * H, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: (5 + Math.random() * 8) * u, r: Math.random() * 6, s: (Math.random() - .5) * .4, c: colors[i % colors.length] });
+        const a = dir === undefined ? Math.random() * 6.283 : dir + (Math.random() - .5) * (form === 'drop' ? 1.5 : 1.1), v = (lo + Math.random() * more) * u * tall * (dir === undefined && form === 'paper' ? .6 : 1);
+        bits.push({ form, x: x * W + (form === 'bubble' ? (Math.random() - .5) * W * .3 : 0), y: y * H, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: (5 + Math.random() * 8) * u, r: Math.random() * 6, s: (Math.random() - .5) * .4, c: colors[i % colors.length], age: 0 });
       }
     },
-    draw(d) {
+    draw(d, t) {
       g.clearRect(0, 0, W, H);
+      if (t !== undefined) this.beams(t);
+      bits = bits.filter(b => b.y < H * 1.1 && b.y > -H * .2 && !(b.form === 'spark' && b.age > 75));
       for (const b of bits) {
-        b.vy += (float ? -.05 : .24) * u * d; b.vx *= .985; b.vy *= .985; b.x += b.vx * d; b.y += b.vy * d; b.r += b.s * d;
-        if (float) { g.beginPath(); g.arc(b.x + Math.sin(b.r) * 6 * u, b.y, b.w * .55, 0, 6.283); g.strokeStyle = b.c; g.lineWidth = 1.6 * u; g.stroke(); continue; }
-        g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.r * 2.3)); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.w * .3, b.w, b.w * .6); g.restore();
+        const drag = b.form === 'spark' ? .955 : .985;
+        b.age += d; b.vy += { paper: .24, bubble: -.05, drop: .42, spark: .09 }[b.form] * u * d; b.vx *= drag ** d; b.vy *= drag ** d; b.x += b.vx * d; b.y += b.vy * d; b.r += b.s * d;
+        if (b.form === 'bubble') { g.beginPath(); g.arc(b.x + Math.sin(b.r) * 6 * u, b.y, b.w * .55, 0, 6.283); g.strokeStyle = b.c; g.lineWidth = 1.6 * u; g.stroke(); }
+        else if (b.form === 'paper') { g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.r * 2.3)); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.w * .3, b.w, b.w * .6); g.restore(); }
+        else { g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * 2.2, b.y - b.vy * 2.2); g.strokeStyle = b.c; g.lineCap = 'round'; g.lineWidth = b.w * (b.form === 'drop' ? .42 : .3); g.globalAlpha = b.form === 'spark' ? Math.max(0, 1 - b.age / 75) : .9; g.stroke(); g.globalAlpha = 1; }
       }
     }
   };
@@ -2191,69 +2223,117 @@ function confetti(canvas, colors, float) {
 /** Ruft fn(Zeit in ms, Schrittweite) je Bild auf, bis die zurückgegebene Funktion aufgerufen wird. */
 function everyFrame(fn) {
   const t0 = performance.now(); let last = t0, frame = 0;
-  const tick = now => { fn(now - t0, Math.min(2.5, (now - last) / 16.7)); last = now; frame = requestAnimationFrame(tick); };
+  const tick = now => { fn(now - t0, Math.min(2.5, Math.max(0, now - last) / 16.7)); last = now; frame = requestAnimationFrame(tick); };
   frame = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(frame);
 }
 const buzz = list => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(list); } catch { /* nicht jedes Gerät */ } };
-const grow = (t, a, b, max) => Math.max(0, Math.min(max, Math.round((t - a) / (b - a) * max)));
-const whoLines = who => [h('p', { class: 'fest-who' }, who.name), who.nick ? h('p', { class: 'fest-nick' }, '„' + who.nick + '“') : null];
+/** Wörter erscheinen zu ihrer Zeit: [[ms, 'WORT'], ...] */
+const words = (t, list) => list.filter(([at]) => t >= at).map(([, w]) => w).join(' ');
+/** Gehaltener Laut: der Buchstabe wird zwischen a und b bis zu max-mal wiederholt */
+const hold = (t, a, b, max, letter) => letter.repeat(1 + Math.max(0, Math.min(max, Math.round((t - a) / (b - a) * max))));
 /** Name und Spitzname einer Seite, bei Teams beide Spitznamen */
 const faceOf = p => ({ name: p.name, team: !!p.members, nick: p.members ? p.members.map(m => m.nick).filter(Boolean).join(' & ') : p.nick || '' });
 
-const FISH = 'M8 52C40 12 104 6 146 34C158 22 176 14 194 14C184 30 184 70 194 88C176 88 158 78 146 68C104 98 40 92 8 52ZM52 38a6 6 0 1 0 .1 0ZM84 30C96 44 96 62 84 76';
+const chips = (list, at) => list.map((d, i) => h('span', { style: `--at:${at(i)}ms` }, dartName(d)));
+const digits = (text, at) => h('div', { class: 'fest-num' }, [...text].map((d, i) => h('span', { style: `--at:${at[i]}ms` }, d)));
+const nameBig = (who, at) => h('p', { class: 'fest-name', style: `--at:${at}ms;--len:${Math.max(4, who.name.length)}` }, who.name);
+const nickLine = (who, at) => (who.nick ? h('p', { class: 'fest-nick', style: `--at:${at}ms` }, '„' + who.nick + '“') : null);
+const whoLines = (who, at) => [h('p', { class: 'fest-who', style: `--at:${at}ms` }, who.name), nickLine(who, at + 120)];
+const wave = cls => svg('svg', { class: 'wave ' + cls, viewBox: '0 0 1400 200', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: 'M0 40' + [...Array(14).keys()].map(i => `q50 ${i % 2 ? 46 : -46} 100 0`).join('') + 'V200H0Z' }));
+/** Der Fisch schaut nach rechts und schwimmt auch dorthin. */
+const fish = cls => h('div', { class: 'fish ' + cls, 'aria-hidden': 'true' }, h('div', {}, svg('svg', { viewBox: '0 0 220 120' },
+  svg('path', { class: 'fish-tail', d: 'M58 60C40 40 22 26 4 22C16 44 16 76 4 98C22 94 40 80 58 60Z' }), svg('path', { class: 'fish-fin', d: 'M96 26C104 6 130 0 150 6C142 14 140 22 142 30Z' }),
+  svg('path', { class: 'fish-body', d: 'M50 60C76 22 132 12 172 34C190 44 204 54 212 60C204 68 190 78 172 88C132 108 76 98 50 60Z' }), svg('path', { class: 'fish-belly', d: 'M62 68C96 100 144 98 172 86C188 78 202 68 210 62C170 78 110 82 62 68Z' }),
+  svg('path', { class: 'fish-line', d: 'M160 40C148 52 148 70 160 82M196 68C188 72 182 72 176 70' }), svg('path', { class: 'fish-fin low', d: 'M118 70C104 78 98 92 100 104C116 100 128 90 134 76Z' }), svg('circle', { class: 'fish-eye', cx: 178, cy: 52, r: 7.5 }), svg('circle', { class: 'fish-spot', cx: 180, cy: 50, r: 2.6 }))));
 
-/** Die Shows. ms = Dauer, head = Inhalt über der Schrift, tick(t) liefert [Zeile, Ruf] passend zur Stimme, cues = Konfetti. */
+/**
+ * Die Shows. Alle Zeiten in ms ab Beginn der Show und an den Wortzeiten der Aufnahme ausgerichtet:
+ *   180    one 60, hundred 350, and 1020, eigh 1360, ty 2540, Ende 4030
+ *   fish   one 60, hundred 350, and 1000, seventy 1250, the 2380, big 2600, fish 3080, Ende 4020
+ *   nine   nine 60, darts 500, the 1200, perfect 1400, leg 2250, Ende 3060
+ *   match  game 60, shot 420, and the 920, match 1300, Ende 1860
+ * wait = Vorlauf vor dem Ruf, lead = vorher angesagte Punktzahl (nur beim Matchgewinn), L = Beginn des Rufs.
+ */
 const SHOWS = {
-  /* one 0, hundred .35, and 1.02, eigh 1.36, ty 2.54 s */
   180: who => ({
-    ms: 5600, label: who.name + ' wirft 180', still: ['ONE HUNDRED AND', 'EIGHTY!'], buzz: [90, 260, 90, 560, 90, 270, 900, 260, 1200],
-    head: [h('div', { class: 'fest-darts' }, ['T20', 'T20', 'T20'].map(t => h('span', {}, t))), h('div', { class: 'fest-num' }, ['1', '8', '0'].map(t => h('span', {}, t)))],
-    tick: t => ['ONE'.slice(0, grow(t, 0, 160, 3)) + (t > 340 ? ' HUNDRED' : '') + (t > 1020 ? ' AND' : ''), (t > 1360 ? 'E' + 'I'.repeat(1 + grow(t, 1400, 2300, 5)) + 'GH' : '') + (t > 2540 ? 'T' + 'Y'.repeat(1 + grow(t, 2600, 3700, 5)) + '!' : '')],
-    cues: [[1360, c => { c.burst(130, -.02, .95, -1.1); c.burst(130, 1.02, .95, -2.04); }], [2540, c => { c.burst(110, -.02, .8, -.95); c.burst(110, 1.02, .8, -2.2); c.burst(110, .5, 1.02, -1.57); }], [3400, c => { c.burst(80, .2, 1.02, -1.45); c.burst(80, .8, 1.02, -1.7); }]]
+    ms: 5600, clip: 'v180', voice: 4100, label: who.name + ' wirft 180', still: ['ONE HUNDRED AND', 'EIGHTY!'], buzz: [90, 260, 90, 560, 90, 270, 900, 260, 1200],
+    head: [h('div', { class: 'fest-darts' }, chips(['T20', 'T20', 'T20'], i => [40, 340, 1000][i])), digits('180', [60, 350, 1020])], who: 1500, wide: 16, max: 'EIIIIIIGHTYYYYYY!',
+    tick: t => [words(t, [[60, 'ONE'], [350, 'HUNDRED'], [1020, 'AND']]), (t > 1360 ? 'E' + hold(t, 1400, 2300, 5, 'I') + 'GH' : '') + (t > 2540 ? 'T' + hold(t, 2600, 3700, 5, 'Y') + '!' : '')],
+    cues: [[1360, c => { c.flash(); c.ring(); c.shake(); c.burst(130, -.02, .95, -1.1); c.burst(130, 1.02, .95, -2.04); }], [2540, c => { c.flash(.45); c.ring(); c.shake(); c.burst(110, -.02, .8, -.95); c.burst(110, 1.02, .8, -2.2); c.burst(110, .5, 1.02, -1.57); }], [3400, c => { c.burst(80, .2, 1.02, -1.45); c.burst(80, .8, 1.02, -1.7); }]]
   }),
   fish: who => ({
-    ms: 5400, float: true, label: who.name + ' checkt 170, Big Fish', still: ['ONE HUNDRED AND SEVENTY', 'THE BIG FISH!'], buzz: [120, 1900, 700],
-    back: h('div', { class: 'fest-sea', 'aria-hidden': 'true' }, h('i'), h('i')),
-    head: [svg('svg', { class: 'fish-svg', viewBox: '0 0 202 102', 'aria-hidden': 'true' }, svg('path', { d: FISH })),
-      h('div', { class: 'fest-darts' }, ['T20', 'T20', 'Bull'].map(t => h('span', {}, t))), h('div', { class: 'fest-num' }, ['1', '7', '0'].map(t => h('span', {}, t)))],
-    tick: t => ['ONE HUNDRED AND SEVENTY'.slice(0, grow(t, 0, 1500, 23)), t > 2300 ? 'THE BIG F' + 'I'.repeat(1 + grow(t, 2900, 3700, 4)) + 'SH!' : ''],
-    cues: [[300, c => c.burst(60, .5, 1.05, -1.57)], [1500, c => { c.burst(70, .2, 1.05, -1.4); c.burst(70, .8, 1.05, -1.74); }], [2700, c => { c.burst(90, .5, 1.05, -1.57); c.burst(60, .1, 1.05, -1.3); c.burst(60, .9, 1.05, -1.84); }]]
+    ms: 6600, clip: 'fish', voice: 4100, sea: true, label: who.name + ' checkt 170, Big Fish', still: ['ONE HUNDRED AND SEVENTY', 'THE BIG FISH!'], buzz: [120, 2200, 200, 1300, 500],
+    back: wave('back'), front: [fish('one'), fish('two'), wave('front')], wide: 15, max: 'THE BIG FIIIISH!',
+    head: [h('div', { class: 'fest-darts' }, chips(['T20', 'T20', 'D25'], i => [40, 340, 1250][i])), digits('170', [60, 350, 1250])], who: 1700,
+    tick: t => [words(t, [[60, 'ONE'], [350, 'HUNDRED'], [1000, 'AND'], [1250, 'SEVENTY']]), words(t, [[2380, 'THE'], [2600, 'BIG']]) + (t > 3080 ? ' F' + hold(t, 3120, 3800, 4, 'I') + 'SH!' : '')],
+    // Fisch eins springt von 2380 bis 4080, Fisch zwei von 4500 bis 5700
+    cues: [[500, c => c.burst(40, .5, .9, -1.57, 'bubble')], [1500, c => { c.burst(40, .2, .9, -1.57, 'bubble'); c.burst(40, .8, .9, -1.57, 'bubble'); }], [2400, c => c.burst(110, .13, .86, -1.45, 'drop')], [3080, c => { c.ring(); c.burst(50, .5, .9, -1.57, 'bubble'); }],
+      [3980, c => { c.shake(); c.burst(170, .87, .86, -1.65, 'drop'); }], [4520, c => c.burst(60, .8, .87, -1.75, 'drop')], [5660, c => c.burst(80, .24, .87, -1.4, 'drop')]]
   }),
-  nine: (who, { darts = ['T20', 'T20', 'T20', 'T20', 'T20', 'T20', 'T20', 'T19', 'D12'] }) => ({
-    ms: 8200, wide: 21, label: who.name + ' wirft einen Neun-Darter', still: ['NINE DARTS', 'THE PERFECT LEG!'], buzz: [80, 80, 80, 80, 80, 80, 80, 80, 80, 300, 1400],
-    head: [h('div', { class: 'nine-list' }, darts.map((d, i) => h('span', { style: `animation-delay:${i * 130}ms` }, dartName(d)))), h('div', { class: 'fest-num solo' }, h('span', {}, '9'))],
-    tick: t => [t > 1150 ? 'NINE DARTS!' : '', t > 1700 ? 'THE PERFECT L' + 'E'.repeat(1 + grow(t, 2100, 2900, 5)) + 'G!' : ''],
-    cues: [1200, 1700, 2300, 2900, 3500, 4100, 4700, 5300, 5900].map((ms, i) => [ms, c => { c.burst(120, [.5, .22, .78, .4, .65, .15, .85, .5, .3][i], [.3, .25, .3, .18, .2, .4, .35, .22, .3][i]); if (i % 3 === 0) { c.burst(90, -.02, .95, -1.1); c.burst(90, 1.02, .95, -2.04); } }])
+  nine: (who, { darts = ['T20', 'T20', 'T20', 'T20', 'T20', 'T20', 'T20', 'T19', 'D12'] }, L) => ({
+    ms: L + 6900, clip: 'nine', voice: 3120, label: who.name + ' wirft einen Neun-Darter', still: ['NINE DARTS!', 'THE PERFECT LEG!'], buzz: [50, 90, 50, 90, 50, 90, 50, 90, 50, 90, 50, 90, 50, 90, 50, 90, 50, 200, 400, 1700, 900],
+    head: [h('div', { class: 'nine-list' }, chips(darts, i => 60 + i * 140)), digits('9', [L + 60])], who: L + 1300, wide: 20, max: 'THE PERFECT LEEEEEG!',
+    tick: t => [words(t - L, [[60, 'NINE'], [500, 'DARTS!']]), words(t - L, [[1200, 'THE'], [1400, 'PERFECT']]) + (t - L > 2250 ? ' L' + hold(t - L, 2300, 2950, 4, 'E') + 'G!' : '')],
+    cues: [[L + 60, c => { c.flash(); c.ring(); c.shake(); c.burst(120, -.02, .95, -1.1); c.burst(120, 1.02, .95, -2.04); }], [L + 2250, c => { c.flash(.45); c.ring(); c.shake(); c.cheer(); c.burst(130, .5, 1.02, -1.57); }],
+      ...[[1300, .2, .3], [1800, .8, .24], [2500, .32, .2], [2900, .72, .34], [3400, .14, .4], [3800, .86, .22], [4300, .5, .16], [4800, .24, .28], [5300, .78, .3]].map(([ms, x, y]) => [L + ms, c => c.burst(110, x, y, undefined, 'spark')]), [L + 3600, c => { c.burst(90, -.02, .9, -1.1); c.burst(90, 1.02, .9, -2.04); }]]
   }),
-  win: (who, { score = '' }) => ({
-    ms: 5600, label: who.name + (who.team ? ' gewinnen' : ' gewinnt') + ' das Match', still: ['GAME SHOT', 'AND THE MATCH!'], buzz: [200, 1300, 900], own: true,
-    head: [svg('svg', { class: 'fest-cup', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS.cup })), h('p', { class: 'fest-name', style: '--len:' + Math.max(4, who.name.length) }, who.name), who.nick ? h('p', { class: 'fest-nick' }, '„' + who.nick + '“') : null, score ? h('p', { class: 'fest-score' }, score) : null],
-    tick: t => [t > 1500 ? 'GAME SHOT' : '', t > 2200 ? 'AND THE MATCH!' : ''],
-    cues: [[150, c => { c.burst(120, -.02, .95, -1.1); c.burst(120, 1.02, .95, -2.04); }], [1500, c => c.burst(140, .5, .32)], [2200, c => { c.burst(120, .25, .3); c.burst(120, .75, .3); }], [3100, c => { c.burst(100, .5, 1.02, -1.57); c.burst(90, .5, .25); }]]
+  win: (who, { score = '' }, L) => ({
+    ms: L + 4700, clip: 'match', voice: 1940, label: who.name + (who.team ? ' gewinnen' : ' gewinnt') + ' das Match', still: ['GAME SHOT', 'AND THE MATCH!'], buzz: [150, Math.max(50, L - 100), 250, 700, 900], wide: 15, max: 'AND THE MATCH!',
+    head: [svg('svg', { class: 'fest-cup', viewBox: '0 0 120 120', 'aria-hidden': 'true' }, svg('path', { d: 'M30 18H14c-2 22 8 38 24 42M90 18h16c2 22-8 38-24 42' }), svg('path', { class: 'full', d: 'M28 10h64v26c0 24-13 40-32 40S28 60 28 36zM53 74h14v18H53zM36 92h48v16H36z' })), nameBig(who, 150), nickLine(who, 420), score ? h('p', { class: 'fest-score', style: '--at:620ms' }, score) : null],
+    tick: t => [words(t - L, [[60, 'GAME'], [420, 'SHOT']]), words(t - L, [[920, 'AND'], [1080, 'THE'], [1300, 'MATCH!']])],
+    cues: [[160, c => { c.ring(); c.burst(110, -.02, .95, -1.1); c.burst(110, 1.02, .95, -2.04); }], [L + 60, c => c.burst(110, .5, .24, undefined, 'spark')], [L + 1300, c => { c.flash(); c.ring(); c.shake(); c.burst(130, .5, 1.02, -1.57); c.burst(110, .2, .28, undefined, 'spark'); c.burst(110, .8, .28, undefined, 'spark'); }],
+      [L + 2200, c => { c.burst(100, -.02, .85, -1); c.burst(100, 1.02, .85, -2.14); }], [L + 2900, c => { c.burst(100, .34, .2, undefined, 'spark'); c.burst(100, .7, .34, undefined, 'spark'); }]]
   })
 };
+const WAIT = { nine: 1350 };
 
-let shows = [];
-/** Spielt Shows nacheinander: [[Art, Person, Farben, Angaben], ...]. Antippen springt zur nächsten. */
-function runShows(list) { endShow(); shows = list.slice(); nextShow(); }
-function nextShow() {
+let shows = [], showsDone = null, showNo = 0, voiceEnd = 0;
+/**
+ * Spielt Shows nacheinander: [[Art, Person, Farben, Angaben], ...]. Jede bringt ihren Ruf selbst mit. Antippen springt
+ * weiter. done(übersprungen) läuft nach der letzten.
+ */
+function runShows(list, done) { endShow(true); shows = list.slice(); showsDone = done || null; nextShow(); }
+const showing = () => !!closeShow.now || shows.length > 0;
+async function nextShow(tapped) {
   closeShow();
-  const item = shows.shift(); if (!item) return;
-  const [kind, who, tint = '', more = {}] = item, X = SHOWS[kind](who, more), still = calm();
-  const line = h('span'), shout = h('b'), canvas = h('canvas', { 'aria-hidden': 'true' });
-  const el = h('div', { class: `fest fest-${kind === '180' ? 'max' : kind}` + (still ? ' still' : ''), role: 'img', 'aria-label': X.label, style: `${tint};--ms:${X.ms}ms;--wl:${X.wide || 16}`, onclick: nextShow }, h('div', { class: 'fest-light' }), X.back, canvas, h('div', { class: 'fest-flash' }),
-    h('div', { class: 'fest-in' }, X.head, h('p', { class: 'fest-word', 'aria-hidden': 'true' }, line, shout), X.own ? null : whoLines(who)));
-  document.body.append(el); tell(X.label); Sound.cheer();
-  const end = setTimeout(nextShow, still ? 1600 : X.ms); let stop = () => {};
+  const no = ++showNo, item = shows.shift();
+  if (!item) {
+    const done = showsDone, rest = tapped === true ? 0 : Math.max(0, voiceEnd - performance.now()); showsDone = null;
+    if (done) { if (rest > 30) { closeShow.now = () => clearTimeout(t); const t = setTimeout(() => { closeShow.now = null; done(false); }, rest); } else done(tapped === true); }
+    return;
+  }
+  const [kind, who, tint = '', more = {}] = item, still = calm(), talk = (db.settings.caller || more.force) && !!Sound.ctx;
+  let lead = 0;
+  if (talk && more.lead) { closeShow.now = () => {}; lead = ((await Sound.clip(more.lead))?.duration || 0) * 1000 + 250; if (no !== showNo) return; closeShow.now = null; }
+  const L = still ? lead : Math.max(WAIT[kind] || 0, lead, kind === 'win' ? 700 : 0), X = SHOWS[kind](who, more, L), start = performance.now();
+  voiceEnd = talk ? start + L + X.voice : start;
+  const line = h('span'), shout = h('b'), canvas = h('canvas', { 'aria-hidden': 'true' }), flash = h('div', { class: 'fest-flash' }), rings = h('div', { class: 'fest-rings' });
+  const inner = h('div', { class: 'fest-in' }, X.head, h('p', { class: 'fest-word', 'aria-hidden': 'true' }, line, shout), X.who ? whoLines(who, X.who) : null), box = h('div', { class: 'fest-fit' }, inner);
+  const el = h('div', { class: `fest fest-${kind === '180' ? 'max' : kind}` + (still ? ' still' : ''), role: 'img', 'aria-label': X.label, style: `${tint};--ms:${X.ms}ms;--wl:${X.wide}`, onclick: () => nextShow(true) }, h('div', { class: 'fest-light' }), rings, X.back, canvas, flash, box, X.front);
+  document.body.append(el);
+  // Mit dem fertigen Text ausmessen und bei Bedarf verkleinern, damit nichts über den Rand läuft
+  [line.textContent, shout.textContent] = [X.still[0], X.max]; for (const e of [line, shout]) { const fit = innerWidth * .95 / e.scrollWidth; if (fit < 1) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * fit + 'px'; }
+  const room = innerHeight * (X.sea ? .8 : .94) / inner.offsetHeight; box.style.transform = `translateY(${X.sea ? -8 : 0}vh) scale(${Math.min(1, room).toFixed(3)})`;
+  tell(X.label);
+  if (talk) Sound.play([...(more.lead ? [more.lead, .25] : []), Math.max(0, L - lead) / 1000, X.clip]);
+  Sound.cheer();
+  const len = still ? (shows.length ? Math.max(1600, talk ? L + X.voice : 0) : 1600) : X.ms, end = setTimeout(nextShow, len); let stop = () => {};
   closeShow.now = () => { clearTimeout(end); stop(); el.remove(); };
-  if (still) { [line.textContent, shout.textContent] = X.still; return; }
-  buzz(X.buzz);
-  const css = getComputedStyle(el), v = n => css.getPropertyValue(n).trim(), c = confetti(canvas, [v('--f1'), v('--f2'), '#ffffff'], X.float), cues = X.cues.slice();
+  if (still) { shout.textContent = X.still[1]; return; }
+  line.textContent = shout.textContent = ''; buzz(X.buzz);
+  const css = getComputedStyle(el), v = n => css.getPropertyValue(n).trim(), c = confetti(canvas, [v('--f1'), v('--f2'), '#ffffff']), cues = X.cues.slice().sort((a, b) => a[0] - b[0]);
+  Object.assign(c, {
+    cheer: () => Sound.cheer(),
+    flash: (o = .7) => flash.animate([{ opacity: o }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }),
+    ring: () => { const r = h('i'); rings.append(r); r.animate([{ transform: 'scale(.1)', opacity: .9 }, { transform: 'scale(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.1,.6,.4,1)' }).onfinish = () => r.remove(); },
+    shake: () => inner.animate([[0, 0, 0], [-2.2, 1.4, -.8], [2, -1.2, .7], [-1.5, -.8, -.4], [1, .6, .2], [0, 0, 0]].map(([x, y, r]) => ({ transform: `translate(${x}vmin,${y}vmin) rotate(${r}deg)` })), { duration: 520 })
+  });
   stop = everyFrame((t, d) => { while (cues.length && t >= cues[0][0]) cues.shift()[1](c); [line.textContent, shout.textContent] = X.tick(t); c.draw(d); });
 }
 function closeShow() { const f = closeShow.now; closeShow.now = null; if (f) f(); }
-function endShow() { shows = []; closeShow(); }
+/** Beendet alles. Ohne silent läuft danach weiter, was nach den Shows kommen sollte. */
+function endShow(silent) { const done = showsDone, on = showing(); shows = []; showsDone = null; showNo++; closeShow(); if (done && on && silent !== true) done(true); }
 
 /** Welche Shows löst diese Aufnahme aus? */
 function featsOf(S, row) {
@@ -2262,7 +2342,10 @@ function featsOf(S, row) {
   if (row.scored === 180 && (S.mode === 'x01' || S.mode === 'score')) list.push(['180', faceOf(who), tint]);
   if (nine) list.push(['nine', faceOf(who), tint, { darts: mine.every(r => r.x) ? mine.flatMap(r => r.x) : undefined }]);
   else if (row.check && row.scored === 170) list.push(['fish', faceOf(who), tint]);
-  if (S.over && S.winner !== null && S.p.length > 1) list.push(['win', faceOf(S.players[S.winner]), tintCss(tints(S.players)[S.winner]), { score: S.p.length === 2 ? resultOf(S, S.winner) + ' : ' + resultOf(S, 1 - S.winner) : '' }]);
+  if (S.over && S.winner !== null && S.p.length > 1) {
+    const lead = list.length ? null : S.mode === 'x01' || S.mode === 'halve' && !row.halved ? String(row.scored) : row.shanghai ? 'shanghai' : row.halved ? 'halved' : S.mode === 'shanghai' ? String(row.scored) : null;
+    list.push(['win', faceOf(S.players[S.winner]), tintCss(tints(S.players)[S.winner]), { lead, score: S.p.length === 2 ? resultOf(S, S.winner) + ' : ' + resultOf(S, 1 - S.winner) : '' }]);
+  }
   return list;
 }
 
@@ -2327,16 +2410,16 @@ async function walkOn(g) {
 }
 function walkOne(p, song, first) {
   return new Promise(done => {
-    endShow();
+    endShow(true);
     const still = calm(), talk = first && db.settings.caller && Sound.ctx && !still, t1 = talk ? 4100 : 350, ms = still ? 2600 : t1 + (song ? 20000 : 11500);
     const games = db.history.filter(g => g.mode === 'x01' && Engine.seatOf(g.players, p.id)), t = Engine.combine(games.map(g => rawOf(g, p.id)));
     const facts = games.length ? [['Average', num(Engine.average(t), 1)], ['180er', t.c180], ['Siege', `${t.won} von ${t.games}`]] : [];
-    const canvas = h('canvas', { 'aria-hidden': 'true' }), chars = [...p.name];
+    const canvas = h('canvas', { 'aria-hidden': 'true' }), flash = h('div', { class: 'fest-flash' }), chars = [...p.name];
     const el = h('div', { class: 'fest walk' + (still ? ' still' : ''), role: 'group', 'aria-label': 'Walk-on: ' + p.name + (p.nick ? ', ' + p.nick : ''), style: `${p.tint};--at:${t1}ms;--ms:${ms}ms`, onclick: () => end() },
-      h('div', { class: 'walk-beams', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6].map(() => h('i'))), canvas, h('div', { class: 'fest-flash' }),
+      canvas, flash,
       h('div', { class: 'fest-in' }, h('p', { class: 'walk-hello' }, first ? 'Bitte begrüßt am Board' : 'Und jetzt am Board'),
         h('p', { class: 'fest-name', style: '--len:' + Math.max(4, chars.length), 'aria-hidden': 'true' }, chars.map((c, i) => h('span', { style: `animation-delay:${t1 + i * 45}ms` }, c === ' ' ? '\u00a0' : c))),
-        p.nick ? h('p', { class: 'fest-nick' }, '„' + p.nick + '“') : null,
+        nickLine(p, t1 + 550),
         facts.length ? h('dl', { class: 'walk-facts' }, facts.map(([l, v]) => h('div', {}, h('dt', {}, l), h('dd', {}, String(v))))) : null),
       h('div', { class: 'walk-bar', 'aria-hidden': 'true' }, h('i')), h('button', { class: 'walk-skip', onclick: e => { e.stopPropagation(); ui.walking = false; end(); } }, 'Überspringen'));
     document.body.append(el);
@@ -2348,8 +2431,8 @@ function walkOne(p, song, first) {
     if (talk) Sound.play(['walk']);
     if (!still) {
       const css = getComputedStyle(el), v = n => css.getPropertyValue(n).trim(), c = confetti(canvas, [v('--f1'), v('--f2'), '#ffffff']);
-      const cues = [[t1, () => { c.burst(120, -.02, .95, -1.1); c.burst(120, 1.02, .95, -2.04); }], [t1 + 1900, () => c.burst(90, .5, 1.02, -1.57)], [t1 + 5600, () => { c.burst(80, .1, 1.02, -1.3); c.burst(80, .9, 1.02, -1.84); }]];
-      stop = everyFrame((t, d) => { while (cues.length && t >= cues[0][0]) cues.shift()[1](); c.draw(d); });
+      const cues = [[t1, () => { flash.animate([{ opacity: .7 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' }); c.burst(120, -.02, .95, -1.1); c.burst(120, 1.02, .95, -2.04); }], [t1 + 1900, () => c.burst(90, .5, 1.02, -1.57)], [t1 + 5600, () => { c.burst(80, .1, 1.02, -1.3); c.burst(80, .9, 1.02, -1.84); }]];
+      stop = everyFrame((t, d) => { while (cues.length && t >= cues[0][0]) cues.shift()[1](); c.draw(d, t); });
     }
     const end = () => { if (over) return; over = true; clearTimeout(timer); clearTimeout(drop); stop(); Sound.hush(); Sound.fade(tune, .7); Sound.fade(Sound.crowd, .9); walkOne.next = null; el.remove(); done(); };
     walkOne.next = end;
@@ -2597,9 +2680,10 @@ function after(before) {
   scheduleBot();
 }
 function react(S, row) {
-  Sound.unlock();
+  Sound.unlock(); endShow(true);
   const feats = featsOf(S, row), who = S.players[row.p].name;
-  announce(S, row, feats);
+  const show = feats.length > 0 && db.settings.fx, call = announce(S, row, show ? feats : []);
+  if (!show) speak(call.clips, call.text);
   if (row.bust && S.mode === 'x01') { toast(`Bust. ${who} bleibt bei ${row.after}.`, true); const el = $$slab(row.p); if (el) { el.classList.add('bust'); setTimeout(() => el.classList.remove('bust'), 700); } }
   const leg = S.legs[row.leg];
   if (leg.winner !== null && !S.over && (S.mode === 'x01' || S.mode === 'cricket')) {
@@ -2611,7 +2695,8 @@ function react(S, row) {
     if (gone.length) toast(gone.join(' und ') + (gone.length > 1 ? ' sind' : ' ist') + ' ausgeschieden.', true); else if (row.killer && !row.armed) toast(who + ' ist jetzt Killer.');
   }
   if (S.mode === 'halve' && row.halved && !S.over) toast(`Kein Treffer: ${who} fällt auf ${row.score}.`, true);
-  if (feats.length && db.settings.fx) { runShows(feats); ui.hold = Date.now() + (calm() ? 1600 * feats.length : feats.reduce((t, f) => t + { 180: 4600, fish: 4900, nine: 7600, win: 5000 }[f[0]], 0)); }
+  // Shows rufen selbst. Danach folgen Leg, Rest der nächsten Person und der Computer.
+  if (show) runShows(feats, () => { const c = call.clips.slice(), t = call.text.slice(); if (call.next) { c.push(...(c.length ? [.32] : []), ...call.next[0]); t.push(call.next[1]); } speak(c, t); if (!S.over) scheduleBot(); });
 }
 const $$slab = i => document.querySelector(`.slab[data-p="${i}"]`);
 let toastTimer;
@@ -2646,7 +2731,7 @@ function reopen() {
 
 function doUndo() {
   if (ui.buf || ui.err) { ui.buf = ''; ui.err = ''; return paint(); }
-  stopBot(); clearToast(); endShow(); Sound.hush(); ui.hold = 0;
+  stopBot(); clearToast(); endShow(true); Sound.hush();
   if (ui.fix) { if (ui.fix.partial.length) { ui.fix.partial.pop(); ui.hits.pop(); } else cancelFix(); return paint(); }
   stepHistory(Engine.undo(db.active), 'Zurückgenommen', 'Nichts zum Zurücknehmen');
 }
@@ -2688,10 +2773,9 @@ async function finishFix(v) {
 let botTimer = null;
 function stopBot() { clearTimeout(botTimer); botTimer = null; ui.bot = null; }
 function scheduleBot() {
-  if (ui.walking || ui.bot || botTimer || ui.fix || !inGame() || !db.active || !isBot(live())) return;
+  if (ui.walking || showing() || ui.bot || botTimer || ui.fix || !inGame() || !db.active || !isBot(live())) return;
   const wait = TEMPO[db.settings.tempo][0], hits = Bot.visit(live());
   ui.bot = { hits, shown: 0 };
-  const pause = Math.max(0, (ui.hold || 0) - Date.now()); ui.hold = 0;   // nach einer 180 erst feiern lassen
   paint();
   const next = () => {
     if (ui.bot.shown < hits.length) { ui.bot.shown++; paint(); botTimer = setTimeout(next, wait * (ui.bot.shown === hits.length ? 1.2 : 1)); return; }
@@ -2701,7 +2785,7 @@ function scheduleBot() {
     ui.lastHits = hits.map(toBoard); ui.hits = [];
     after(before);
   };
-  botTimer = setTimeout(next, wait + pause);
+  botTimer = setTimeout(next, wait);
 }
 
 /* ---------- Aufbau ---------- */
@@ -3562,11 +3646,11 @@ function settingsPage() {
     h('div', {}, field('Design', designPicker(v => put('design', v))), s.design === 'klassisch' ? field('Farbe', palettePicker(v => put('palette', v))) : null, s.design === 'klassisch' ? field('Helligkeit', seg([['dark', 'Dunkel'], ['light', 'Hell']], s.theme, v => put('theme', v), 'Helligkeit')) : null, entryField(),
       h('div', { class: 'field' }, h('span', {}, 'Spiel'), h('div', { class: 'panel' }, flip('help', 'Checkout-Hilfe', 'Zeigt ab 170 in den Dart-Feldern, wohin die nächsten Darts gehen'))),
       field('Tempo des Computers', seg(Object.entries(TEMPO).map(([k, v]) => [k, v[1]]), s.tempo, v => put('tempo', v), 'Tempo')),
-      h('div', { class: 'field' }, h('span', {}, 'Ansagen und Ton'), h('div', { class: 'panel' }, flip('caller', 'Ansagen', 'Punktzahl, Bust, Rest und Game Shot'), flip('fx', 'Effekte', 'Shows bei 180, Big Fish, Neun-Darter und Matchgewinn'), flip('walkon', 'Walk-on', 'Einlauf vor X01 und Cricket ab zwei Spielern'))),
-      field('Stimme', seg([['caller', 'Caller'], ['de', 'Deutsch'], ['en', 'Englisch']], s.voice, v => put('voice', v), 'Stimme'), s.voice === 'caller' ? 'Englische Ansagen wie bei großen Turnieren, auch ohne Internet.' : 'Stimme deines Geräts. Die 180 ruft immer der Caller.'),
+      h('div', { class: 'field' }, h('span', {}, 'Ansagen und Ton'), h('div', { class: 'panel' }, flip('caller', 'Ansagen', 'Punktzahl, Bust, Rest und Game Shot'), flip('fx', 'Effekte', 'Shows bei 180, Big Fish, Neun-Darter und Matchgewinn'), flip('walkon', 'Walk-on', 'Einlauf vor X01 und Cricket ab zwei Spielern'), lessMotion() ? flip('motion', 'Animationen trotzdem zeigen', 'Dein Gerät hat Animationen abgeschaltet. Ohne diesen Schalter siehst du bei Shows und Walk-on nur Standbilder.') : null)),
+      field('Stimme', seg([['caller', 'Caller'], ['de', 'Deutsch'], ['en', 'Englisch']], s.voice, v => put('voice', v), 'Stimme'), s.voice === 'caller' ? 'Englische Ansagen wie bei großen Turnieren, auch ohne Internet.' : 'Stimme deines Geräts. Bei den Shows ruft immer der Caller.'),
       field('Lautstärke ' + Math.round(s.volume * 100) + ' %', h('input', { type: 'range', min: 0, max: 100, step: 5, value: s.volume * 100, 'aria-label': 'Lautstärke', 'data-k': 'vol', onchange: e => put('volume', +e.target.value / 100) })),
-      h('div', { class: 'field' }, h('span', {}, 'Ausprobieren'), h('div', { class: 'row tries' }, [['180', '180', ['v180']], ['fish', 'Big Fish', ['fish']], ['nine', 'Neun-Darter', ['nine']], ['win', 'Matchgewinn', [1.3, 'match']]].map(([k, label, clips]) =>
-        h('button', { class: 'btn small', 'data-k': 'try-' + k, onclick: () => { const p = db.players[0] || { name: 'Du' }; Sound.unlock(); Sound.play(clips); runShows([[k, faceOf(p), tintCss(tints([p])[0]), k === 'win' ? { score: '3 : 1' } : {}]]); } }, label)),
+      h('div', { class: 'field' }, h('span', {}, 'Ausprobieren'), h('div', { class: 'row tries' }, [['180', '180'], ['fish', 'Big Fish'], ['nine', 'Neun-Darter'], ['win', 'Matchgewinn']].map(([k, label]) =>
+        h('button', { class: 'btn small', 'data-k': 'try-' + k, onclick: () => { const p = db.players[0] || { name: 'Du' }; Sound.unlock(); runShows([[k, faceOf(p), tintCss(tints([p])[0]), { force: true, ...(k === 'win' ? { score: '3 : 1', lead: '80' } : {}) }]]); } }, label)),
         h('button', { class: 'btn small', 'data-k': 'try-walk', onclick: () => { Sound.unlock(); previewWalk(db.players[0] || { id: '', name: 'Du' }); } }, 'Walk-on'),
         h('button', { class: 'btn small', onclick: () => {
           Sound.unlock();
@@ -3598,7 +3682,7 @@ function go(path, replace) {
 function render() {
   const [a = '', b, c] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), main = $('#main');
   if (a !== 'spiel') { stopBot(); if (ui.tv) { ui.tv = false; document.body.classList.remove('tv'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } }
-  if (a !== 'partie') endShow();
+  if (a !== 'partie') endShow(true);
   if (a !== 'spiel') stopWalk();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   document.body.classList.toggle('ingame', a === 'spiel' && !!db.active && !db.active.end);

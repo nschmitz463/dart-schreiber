@@ -107,7 +107,7 @@ npm run e2e
 
 ## Stimme
 
-Unter **Optionen** stehen drei Stimmen zur Wahl: der Caller (Englisch, in der App enthalten) und die Stimme des Geräts auf Deutsch oder Englisch. Die 180 ruft immer der Caller. Ansagen und Effekte lassen sich getrennt abschalten, bei reduzierter Bewegung im Betriebssystem erscheint statt der Show ein ruhiges Bild.
+Unter **Optionen** stehen drei Stimmen zur Wahl: der Caller (Englisch, in der App enthalten) und die Stimme des Geräts auf Deutsch oder Englisch. Bei den Shows ruft immer der Caller. Ansagen und Effekte lassen sich getrennt abschalten. Sind im Betriebssystem Animationen abgeschaltet, erscheinen statt der Shows ruhige Bilder. Unter **Optionen** steht dann der Schalter „Animationen trotzdem zeigen“.
 
 Caller und Publikum sind am Computer erzeugt, mit dem Sprachmodell [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-Lizenz 2.0) und eigener Nachbearbeitung. Es sind keine Aufnahmen und keine Nachahmung einer bestimmten Person.
 

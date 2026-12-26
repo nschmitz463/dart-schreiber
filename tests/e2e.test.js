@@ -482,7 +482,9 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.start(['Nico', 'Lea'], { start: 501, legs: 1 });
     await p.evaluate(() => { db.active.players[0].start = 161; gameState = null; paint(); });
     await p.throw('20', '1', '20', 'T20', 'T20', 'T20');
-    assert.deepEqual(await heard(), ['41', 'v180 require 120']);
+    assert.deepEqual(await heard(), ['41', 'v180']);
+    await p.click('.fest');
+    assert.deepEqual(await heard(), ['require 120']);                               // der Rest kommt nach der Show
     await p.throw('T20', 'T20');
     assert.deepEqual(await heard(), ['bust']);
     await p.throw('20', '20', '20');
@@ -571,13 +573,64 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     assert.equal(await p.locator('.nine-list span').count(), 9); assert.match(await p.textContent('.fest-nick'), /The Machine/);
     await p.click('.fest'); assert.equal(await label(), 'Nico gewinnt das Match'); assert.match(await p.textContent('.fest-score'), /1 : 0/);
     await p.click('.fest'); assert.equal(await p.locator('.fest').count(), 0);
-    assert.equal((await p.evaluate(() => calls)).at(-1), 'nine match');
+    assert.deepEqual((await p.evaluate(() => calls)).slice(-2), ['nine', 'match']);   // jeder Ruf gehört zu seinem Bild
     assert.match(await p.textContent('.page'), /Neun-Darter1/);
     await p.start(['Nico', 'Lea'], { start: 170, legs: 2 });
     await p.throw('T20', 'T20', 'Bull');
     assert.equal(await label(), 'Nico checkt 170, Big Fish');
-    assert.equal((await p.evaluate(() => calls)).at(-1), 'fish shot require 170');
+    assert.equal((await p.evaluate(() => calls)).at(-1), 'fish');
+    await p.click('.fest'); assert.equal(await p.locator('.fest').count(), 0);
+    assert.equal((await p.evaluate(() => calls)).at(-1), 'shot require 170');
+    await p.throw('20', '20', '20', 'T20', 'T20', '10', 'Daneben', 'Daneben', 'Daneben', 'D20');
+    await p.waitForSelector('.fest-win');
+    assert.equal((await p.evaluate(() => calls)).at(-1), '40 match');               // erst die Punkte, dann das Match
     await p.done();
+  });
+
+  add('Shows passen auf jeden Bildschirm, auch mit langem Namen', async () => {
+    const p = await open();
+    for (const [w, h] of [[360, 640], [740, 360], [1280, 760], [1669, 1190]]) {
+      await p.setViewportSize({ width: w, height: h });
+      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win']) {
+        const out = await p.evaluate(async ([design, kind]) => {
+          db.settings.design = design; applyTheme();
+          const css = getComputedStyle(document.documentElement); await Promise.all(['--num', '--txt'].map(v => document.fonts.load('800 20px ' + css.getPropertyValue(v).split(',')[0])));
+          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10' }]]);
+          document.querySelector('.fest').getAnimations({ subtree: true }).forEach(a => (isFinite(a.effect.getComputedTiming().endTime) ? a.finish() : a.cancel()));
+          return [...document.querySelectorAll('.fest-in, .fest-in span, .fest-in b, .fest-in p, .fest-cup')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)).map(([e, r]) => `${e.className || e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
+        }, [design, kind]);
+        assert.deepEqual(out, [], `${kind} ${design} ${w}×${h}`);
+      }
+    }
+    await p.done();
+  });
+
+  add('Big Fish springt in Blickrichtung aus dem Wasser und taucht wieder ein', async () => {
+    const p = await open(1280, 760, 'no-preference');
+    const path = await p.evaluate(async () => {
+      runShows([['fish', { name: 'Nico', nick: '' }, '']]);
+      const all = document.querySelector('.fest').getAnimations({ subtree: true }), nose = document.querySelector('.fish.one .fish-spot'), tail = document.querySelector('.fish.one .fish-tail'), mid = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      return [2390, 2800, 3230, 3650, 4070].map(ms => { all.forEach(a => { a.pause(); a.currentTime = ms; }); const n = mid(nose), t = mid(tail); return { x: n[0], y: n[1] / innerHeight, ahead: n[0] > t[0], up: n[1] < t[1] }; });
+    });
+    assert.ok(path.every((q, i) => !i || q.x > path[i - 1].x), 'schwimmt nach rechts');
+    assert.ok(path.every(q => q.ahead), 'Kopf voraus');
+    assert.deepEqual([path[1].up, path[3].up], [true, false]);
+    assert.ok(path[0].y > .85 && path[2].y < .35 && path[4].y > .85, JSON.stringify(path.map(q => q.y.toFixed(2))));
+    await p.done();
+  });
+
+  add('Gerät ohne Animationen: Standbilder, in den Einstellungen lassen sich die Shows freischalten', async () => {
+    const p = await open(390, 844);
+    await p.evaluate(() => { location.hash = '#/einstellungen'; });
+    await p.click('[data-k="try-fish"]'); await p.waitForSelector('.fest.still'); await p.click('.fest');
+    await p.click('.switch:has-text("Animationen trotzdem zeigen")');
+    await p.click('[data-k="try-fish"]'); await p.waitForSelector('.fest:not(.still)');
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.fish.one > div')).animationDuration), '1.7s');
+    await p.click('.fest'); await p.done();
+    const q = await open(390, 844, 'no-preference');
+    await q.evaluate(() => { location.hash = '#/einstellungen'; }); await q.waitForSelector('.skin');
+    assert.equal(await q.locator('text=Animationen trotzdem zeigen').count(), 0);
+    await q.done();
   });
 
   add('Killer über die Oberfläche: Killer werden, Leben nehmen, Ausscheiden, Undo, Sieg', async () => {
