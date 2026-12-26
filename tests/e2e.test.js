@@ -591,11 +591,11 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     const p = await open();
     for (const [w, h] of [[360, 640], [740, 360], [1280, 760], [1669, 1190]]) {
       await p.setViewportSize({ width: w, height: h });
-      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win']) {
+      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win', 'champ']) {
         const out = await p.evaluate(async ([design, kind]) => {
           db.settings.design = design; applyTheme();
           const css = getComputedStyle(document.documentElement); await Promise.all(['--num', '--txt'].map(v => document.fonts.load('800 20px ' + css.getPropertyValue(v).split(',')[0])));
-          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10' }]]);
+          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10', others: [[2, 'Christopher Alexander', '12 Punkte'], [3, 'Lea', '9 Punkte']] }]]);
           document.querySelector('.fest').getAnimations({ subtree: true }).forEach(a => (isFinite(a.effect.getComputedTiming().endTime) ? a.finish() : a.cancel()));
           return [...document.querySelectorAll('.fest-in, .fest-in span, .fest-in b, .fest-in p, .fest-cup')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)).map(([e, r]) => `${e.className || e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
         }, [design, kind]);
@@ -671,6 +671,111 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.done();
   });
 
+  add('Tic-Tac-Toe über die Oberfläche: Feld holen, Doppel und Triple, Undo, Sieg, nur zu zweit oder 2 gegen 2', async () => {
+    const p = await open();
+    await p.start(['Nico', 'Lea'], { need: 3, hit: 'A' }, 'ttt'); await p.waitForSelector('#pad.grid');
+    const g = await p.evaluate(() => live().grid), cell = i => p.click(`#pad .cell >> nth=${i}`), score = () => p.$$eval('.trio .tp .num', l => l.map(e => +e.textContent));
+    await p.click('#pad [data-mul="3"]'); await cell(0);                                 // Triple: Feld sofort vergeben
+    assert.deepEqual(await score(), [1, 0]); assert.equal(await p.isDisabled('#pad .cell >> nth=0'), true);
+    await cell(1); await p.click('#pad [data-mul="2"]'); await cell(1);                  // Einfach und Doppel sind auch drei
+    assert.deepEqual(await score(), [2, 0]); assert.equal(await p.getAttribute('.trio .tp >> nth=1', 'class'), 'tp on');
+    await p.click('.gtop [aria-label="Rückgängig"]'); assert.deepEqual(await score(), [1, 0]);
+    assert.match(await p.getAttribute('.grid9 .cell >> nth=1', 'aria-label'), new RegExp(g[1] + ': Nico 1 von 3, Lea 0 von 3'));
+    await p.throw('Daneben'); await p.throw('Rest daneben');
+    await p.click('#pad [data-mul="2"]'); await cell(1); await p.click('#pad [data-mul="3"]'); await cell(2);
+    await p.waitForSelector('.result'); assert.match(await p.textContent('.result h1'), /Nico gewinnt/); assert.match(await p.textContent('.page'), /Wertung: Felder/);
+    await p.evaluate(() => { db.players = ['A', 'B', 'C', 'D'].map((name, i) => ({ id: 'q' + i, name, color: COLORS[i][0], fav: 0 })); db.setup = {}; save('players'); location.hash = '#/neu/ttt'; });
+    await p.click('.pick:has-text("C")'); await p.click('text=Spiel starten'); assert.match(await p.textContent('.err'), /zu zweit oder zu viert/);
+    await p.click('.pick:has-text("D")'); await p.click('text=Spiel starten'); assert.match(await p.textContent('.err'), /Schalte Teams ein/);
+    await p.click('.switch:has-text("Teams")'); await p.click('button:text-is("Nur Doppel")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.grid.plain');
+    assert.equal(await p.textContent('.trio u.now'), 'A');
+    await p.done();
+  });
+
+  add('Mickey Mouse über die Oberfläche', async () => {
+    const p = await open();
+    await p.click('a.item:has-text("Mickey Mouse")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.keys.mickey');
+    assert.equal(await p.locator('.crick .hd').count(), 10);
+    await p.throw('T20', 'D20', 'T5');
+    assert.deepEqual(await p.evaluate(() => { const m = live().p[0].marks; return [m[20], m.D, m.T]; }), [3, 1, 1]);
+    assert.match(await p.getAttribute('.crick .nm >> nth=0', 'aria-label'), /1 Felder geschlossen/);
+    const miss = () => p.evaluate(() => { for (let i = 0; i < 3; i++) throwDart('M'); });
+    await miss(); await p.throw('T19', 'T18', 'T17'); await miss(); await p.throw('T16', 'T15', 'D1'); await miss(); await p.throw('D2', 'T1', 'T2'); await miss(); await p.throw('Bull', '25');
+    await p.waitForSelector('.result'); assert.match(await p.textContent('.result'), /gewinnt.*9/s);
+    await p.done();
+  });
+
+  add('Trefferbild: angetippte Stellen werden gespeichert, Zahlen nicht, Undo nimmt sie mit', async () => {
+    const p = await open(390, 844);
+    await p.start(['Nico'], { rounds: 5 }, 'score'); await p.board();
+    await p.tap('T20'); await p.tap('S5'); await p.tap('S1');
+    const at = await p.evaluate(() => db.active.visits[0].at);
+    assert.equal(at.length, 3); assert.ok(Math.abs(at[0][0]) <= 2 && Math.abs(at[0][1] - 103) <= 2, JSON.stringify(at)); assert.ok(at[1][0] < 0 && at[2][0] > 0);
+    await p.click('.gtop [aria-label="Rückgängig"]'); assert.deepEqual(await p.evaluate(() => [db.active.visits.length, db.active.spots.length]), [0, 2]);
+    await p.click('.regler [data-v="keys"]'); await p.throw('20');
+    assert.equal(await p.evaluate(() => db.active.visits[0].at[2]), null);
+    await p.click('.regler [data-v="board"]'); for (let i = 0; i < 12; i++) await p.tap(i % 3 ? 'S20' : 'S5');
+    await p.waitForSelector('.result');
+    await p.evaluate(() => { db.players[0].id = 'p1'; db.players[0].name = 'Nico'; save('players'); filter.player = 'p1'; filter.mode = 'score'; location.hash = '#/statistik'; });
+    await p.waitForSelector('.spots svg');
+    assert.equal(await p.locator('.spots .dots circle').count(), 14);
+    assert.match(await p.textContent('.spots'), /1 von 14 getroffen \(7 %\)\. Im Schnitt \d+ mm zu weit links/); assert.doesNotMatch(await p.textContent('.spots'), /null|undefined|NaN/);
+    await p.click('.spots button:text-is("Alle Darts")'); assert.match(await p.textContent('.spots'), /14 Darts mit bekannter Stelle/);
+    await p.done();
+  });
+
+  add('Dartabend: Spiele zählen automatisch, Tabelle, Siegerehrung, Bild, danach alles wie vorher', async () => {
+    const p = await open(390, 844);
+    await p.evaluate(() => { db.players = ['Nico', 'Lea', 'Tom'].map((name, i) => ({ id: 'q' + i, name, color: COLORS[i][0], fav: 0 })); save('players'); db.setup = { killer: { cfg: { lives: 5 }, seats: [{ id: 'q2' }, { bot: 4 }] } }; save('setup'); render(); });
+    await p.click('text=Mehrere Spiele, eine Tabelle'); await p.fill('[data-k="night-name"]', 'Silvester'); await p.click('text=Abend starten');
+    await p.waitForSelector('.night-table'); assert.equal(await p.textContent('h1'), 'Silvester'); assert.equal(await p.locator('.night-table tbody tr').count(), 3);
+    const throws = l => p.evaluate(l => l.forEach(c => throwDart(c)), l), M = ['M', 'M', 'M'];
+    await p.click('.tile:has-text("Killer")'); await p.waitForSelector('.seat'); assert.equal(await p.locator('.seat').count(), 3); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.prey');
+    const n = await p.evaluate(() => live().p.map(q => 'D' + q.num));
+    await throws([n[0], n[1], n[1], ...M, ...M, n[1], n[1], n[1], ...M, n[2], n[2], n[2], ...M, n[2], n[2]]);    // Nico gewinnt, Tom wird Zweiter
+    await p.waitForSelector('.result'); await p.evaluate(() => endShow(true));
+    assert.match(await p.textContent('.night-table'), /1\.Nico113.*2\.Tom101.*3\.Lea100/s);
+    await p.click('text=Weiter am Abend'); await p.click('.tile:has-text("301")');
+    await p.click('[aria-label="Tom entfernen"]'); await p.evaluate(() => { location.hash = '#/'; }); await p.waitForSelector('.night-card'); assert.match(await p.textContent('.night-card'), /Nico führt mit 3 Punkten nach 1 Spiel/);
+    await p.evaluate(() => { const P = db.players; startGame({ mode: 'x01', cfg: { ...MODE.x01.cfg, start: 170, legs: 1 }, players: [{ ...P[1] }, { ...P[0] }] }); });
+    await p.waitForSelector('#pad.keys'); await throws(['T20', 'T20', 'D25']); await p.waitForSelector('.result'); await p.evaluate(() => { endShow(true); location.hash = '#/abend'; });
+    await p.waitForSelector('.awards'); assert.match(await p.textContent('.awards'), /Höchstes Finish170Lea/);
+    await p.reload(); await p.evaluate(() => { location.hash = '#/abend'; }); await p.click('text=Abend beenden'); await p.click('text=Zur Siegerehrung');
+    await p.waitForSelector('.fest-champ'); assert.equal(await p.getAttribute('.fest', 'aria-label'), 'Lea & Nico gewinnen den Dartabend');   // gleich viele Punkte, Siege und Spiele
+    await p.click('.fest'); assert.equal(await p.locator('.podium li').count(), 3);
+    assert.deepEqual(await p.evaluate(() => db.setup.killer.seats), [{ id: 'q2' }, { bot: 4 }]);                        // alte Besetzung ist zurück
+    await p.click('text=Bild teilen'); await p.waitForSelector('.shot');
+    assert.deepEqual(await p.evaluate(async () => { const i = document.querySelector('.shot'); await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [1080, 1350]);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('dialog button:text-is("Speichern")')]); assert.match(dl.suggestedFilename(), /^dartabend-\d{4}-\d\d-\d\d\.png$/);
+    await p.click('dialog button:text-is("Schließen")'); await p.evaluate(() => { location.hash = '#/'; }); await p.waitForSelector('text=Mehrere Spiele, eine Tabelle');
+    await p.evaluate(() => { location.hash = '#/abend'; }); await p.waitForSelector('text=Frühere Abende');
+    // vergessener Abend: endet von selbst, spätere Spiele zählen nicht mehr dazu
+    assert.deepEqual(await p.evaluate(() => { const at = Date.now() - 20 * 36e5; db.evenings.push({ id: 'alt', at, end: null, name: '', ids: [] }, ); db.history.push({ ...db.history[0], id: 'x9', at, end: at + 1000, abend: 'alt' }); const t = tonight(), e = db.evenings.find(x => x.id === 'alt'); return [t, e.end === at + 1000]; }), [null, true]);
+    await p.done();
+  });
+
+  add('Sicherung mit Einlaufliedern: auf einem anderen Gerät wieder da, Ergänzen behält eigene Lieder', async () => {
+    const p = await open(390, 844);
+    await p.evaluate(() => { db.players = [{ id: 'q0', name: 'Nico', color: COLORS[0][0], fav: 0 }, { id: 'q1', name: 'Lea', color: COLORS[1][0], fav: 0 }]; save('players'); db.evenings = [{ id: 'n1', at: 1e12, end: 1e12 + 5, name: 'Neujahr', ids: ['q0'] }]; save('evenings'); location.hash = '#/spieler'; });
+    await p.click('.seat >> nth=0'); await p.setInputFiles('[data-k="song-file"]', { name: 'Mein "Lied".wav', mimeType: 'audio/wav', buffer: wav(40) }); await p.waitForSelector('.song-on');
+    const before = await p.evaluate(async () => { const r = await Songs.get('q0'); return [r.name, r.start, r.file.byteLength]; });
+    await p.evaluate(() => { location.hash = '#/einstellungen'; }); assert.match(await p.textContent('.switch:has-text("Einlauflieder mitnehmen")'), /1 Lied, etwa 0,9 MB/);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('text=Alles exportieren')]); const fs = require('node:fs/promises'), full = await fs.readFile(await dl.path()), file = { name: 'sicherung.json', mimeType: 'application/json', buffer: full };
+    await p.waitForSelector('text=mit 1 Lied.');
+    await p.click('.switch:has-text("Einlauflieder mitnehmen")'); const [small] = await Promise.all([p.waitForEvent('download'), p.click('text=Alles exportieren')]);
+    assert.ok(full.length > 8e5 && (await fs.readFile(await small.path())).length < 5000);
+    await p.done();
+    const q = await open(390, 844); await q.mouse.click(5, 5); await q.evaluate(() => { location.hash = '#/einstellungen'; });
+    await q.setInputFiles('input[type=file]', file); assert.match(await q.textContent('dialog'), /1 Einlauflied/); await q.click('dialog button:text-is("Ersetzen")');
+    await q.waitForSelector('text=Import fertig. 1 Lied übernommen.');
+    assert.deepEqual(await q.evaluate(async () => { const r = await Songs.get('q0'); return [r.name, r.start, r.file.byteLength]; }), before);
+    assert.deepEqual(await q.evaluate(() => [db.players[0].song.name, db.players[1].song ?? null, db.evenings[0].name]), ['Mein "Lied"', null, 'Neujahr']);
+    await q.evaluate(async () => { db.players[0].song = await Songs.store('q0', 'Eigenes', (await Songs.get('q0')).file, 0); save('players'); });
+    await q.setInputFiles('input[type=file]', file); await q.click('dialog button:text-is("Ergänzen")'); await q.waitForSelector('text=Import fertig.');
+    assert.equal(await q.evaluate(async () => (await Songs.get('q0')).name), 'Eigenes');
+    await q.done();
+  });
+
   add('Teams 2 gegen 2: Einrichten, Wurfreihenfolge, Werte je Person, Statistik', async () => {
     const p = await open();
     await p.evaluate(() => { db.players = ['Nico', 'Lea', 'Tom', 'Ida'].map((name, i) => ({ id: 'q' + i, name, color: COLORS[i][0], fav: 0 })); save('players'); db.setup = {}; location.hash = '#/neu/x01/301'; });
@@ -722,7 +827,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
 
   add('Partyspiele passen in jedem Design auf 360 px', async () => {
     const p = await open();
-    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5]]) {
+    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2], ['mickey', { low: 12, points: true }, 4], ['mickey', { low: 15, points: false }, 8]]) {
       await p.evaluate(d => { db.settings.design = d; applyTheme(); }, design);
       await p.start(['Maximilian', 'Lea', 'Christopher', 'Tom', 'Ida', 'Jo', 'Kim', 'Ben'].slice(0, n), cfg, mode); await p.waitForTimeout(40);
       const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, over: Math.max(0, Math.round(document.querySelector('#pad').getBoundingClientRect().bottom - innerHeight)), low: [...document.querySelectorAll('#pad .key')].filter(k => k.getBoundingClientRect().height < 48).length }));

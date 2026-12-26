@@ -12,15 +12,16 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 
 - **X01** mit 301, 501, 701, 1001 oder freier Punktzahl, Straight/Double In, Straight/Double/Master Out, Legs und Sets, 1 bis 8 Spielern und Handicap
 - **Cricket** Standard und Cut-Throat
-- **Partyspiele**: Killer, Shanghai, Halve-It
-- **Teams 2 gegen 2** bei X01 und Cricket, mit Werten je Person
+- **Dartabend**: mehrere Spiele, eine gemeinsame Tabelle, Siegerehrung und ein Bild zum Teilen
+- **Partyspiele**: Killer, Shanghai, Halve-It, Tic-Tac-Toe, Mickey Mouse
+- **Teams 2 gegen 2** bei X01, Cricket, Tic-Tac-Toe und Mickey Mouse, mit Werten je Person
 - **Training**: Around the Clock, Bob's 27, Checkout-Training, Score-Training
 - **Jeder Dart einzeln**, mit einem Regler umschaltbar: über Zahlen mit Doppel und Triple oder per Tipp auf die Dartscheibe
 - **Undo und Redo** ohne Grenze, auch über gewonnene Legs, und Korrektur früherer Aufnahmen
 - **Checkout-Hilfe** mit Lieblingsdoppel, direkt in den drei Dart-Feldern
 - **Computergegner** in zehn Stufen, Average etwa 20 bis 110, dazu der **Rivale**, der sich eurem Average anpasst
 - **Walk-on** mit Name, Spitzname, Licht und eigenem Einlauflied
-- **Statistik** mit Verlauf, Quote je Doppel, Vergleich und Historie, dazu Export und Import als JSON
+- **Statistik** mit Verlauf, Quote je Doppel, Trefferbild, Vergleich und Historie, dazu Export und Import als JSON
 - **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
 - **Vier Designs** zur Auswahl, dazu TV-Modus
 - **Caller-Stimme** mit englischen Ansagen wie bei großen Turnieren und Shows bei 180, Big Fish (170 gecheckt), Neun-Darter und Matchgewinn
@@ -62,10 +63,18 @@ Die Aufnahme endet von selbst nach drei Darts, beim Check oder beim Bust. Ein fa
 - **Killer:** Jeder bekommt zufällig eine eigene Zahl. Wer sie trifft, ist Killer und nimmt den anderen Leben, indem er ihre Zahl trifft. Trifft ein Killer die eigene Zahl, verliert er selbst ein Leben. „Nur Doppel“ ist die klassische Fassung. Bei „Alle Felder“ nimmt Einfach ein Leben, Doppel zwei und Triple drei.
 - **Shanghai:** In Runde 1 zählt nur die 1, in Runde 2 die 2 und so weiter. Einfach, Doppel und Triple in einer Aufnahme gewinnen sofort.
 - **Halve-It:** Neun Runden auf 15, 16, ein Doppel, 17, 18, ein Triple, 19, 20 und Bull. Ohne Treffer halbiert sich der Stand, halbe Punkte werden aufgerundet.
+- **Tic-Tac-Toe:** Neun Felder mit ausgelosten Zahlen, in der Mitte Bull. Wer eine Zahl zuerst oft genug trifft (1-, 2- oder 3-mal), dem gehört das Feld. Doppel zählt als zwei Treffer, Triple als drei. Drei in einer Reihe gewinnen. Sind alle Felder vergeben, gewinnt, wer mehr hat. Zu zweit oder 2 gegen 2.
+- **Mickey Mouse:** 20 bis 15 oder 20 bis 12, dazu ein beliebiges Doppel, ein beliebiges Triple und Bull, jeweils dreimal. Ein Doppel oder Triple zählt zuerst für seine Zahl. Ist sie schon zu oder nicht im Spiel, gibt es eine Marke bei Doppel oder Triple. Wahlweise mit Punkten wie bei Cricket.
+
+## Dartabend
+
+Auf der Startseite **Dartabend** antippen, Leute auswählen, starten. Ab dann zählt jedes beendete Spiel mit, egal welches. Ein Sieg bringt 3 Punkte. Ab drei Seiten bekommt der zweite Platz 1 Punkt, ebenso alle, die sich den ersten Platz teilen. In Teams bekommt jedes Mitglied die Punkte. Spiele nur gegen den Computer zählen nicht. Bei Gleichstand entscheiden mehr Siege, dann weniger Spiele.
+
+Am Abend fängt bei jedem neuen Spiel die nächste Person an. Nach „Abend beenden“ folgen Siegerehrung, Auszeichnungen und ein Bild, das sich teilen oder speichern lässt. Ein vergessener Abend endet 14 Stunden nach dem letzten Spiel von selbst.
 
 ## Walk-on und Einlauflied
 
-Spitzname und Lied stehen unter **Spieler**. Als Lied dient eine Musikdatei vom Gerät, der Einsatz lässt sich verschieben. Ohne eigenes Lied läuft eine Hallenmusik, die für diese App entstanden ist. Lieder bleiben im Browser des Geräts und sind nicht im Export enthalten. Tippen springt zur nächsten Person, abschalten lässt sich der Walk-on beim Einrichten und unter **Optionen**.
+Spitzname und Lied stehen unter **Spieler**. Als Lied dient eine Musikdatei vom Gerät, der Einsatz lässt sich verschieben. Ohne eigenes Lied läuft eine Hallenmusik, die für diese App entstanden ist. Lieder bleiben im Browser des Geräts. Der Export nimmt sie auf Wunsch mit. Tippen springt zur nächsten Person, abschalten lässt sich der Walk-on beim Einrichten und unter **Optionen**.
 
 ## So wird gerechnet
 
@@ -73,6 +82,7 @@ Spitzname und Lied stehen unter **Spieler**. Als Lied dient eine Musikdatei vom 
 - **60+, 100+, 140+ und 180** schließen sich aus: Eine 145 zählt nur unter 140+.
 - **Checkquote** ist gecheckte Legs geteilt durch Darts auf Doppel. Als Versuch zählt jeder Dart, mit dem der Rest auf einen Schlag zu checken war.
 - **Doppel-Statistik:** Als Ziel gilt das Doppel, das den Rest genau checkt. Gezählt werden Spiele, in denen die Darts einzeln erfasst sind, auch ältere. Ein Bull zählt bei Rest 50 nur mit dem letzten Dart oder wenn er getroffen wurde.
+- **Trefferbild:** Gespeichert wird die Stelle jedes Darts, der über die Dartscheibe eingegeben ist. Beim Punktesammeln gilt T20 oder T19 als Ziel, wenn der Dart höchstens 6 cm daneben steckt.
 - **Rivale:** Er beginnt mit dem Average eurer letzten zehn X01-Spiele. Danach zählt immer stärker, wie ihr im laufenden Spiel werft.
 - **Best of** gibt es nur mit ungerader Anzahl, damit immer ein Sieger feststeht.
 - **Anwurf** wechselt mit jedem Leg, auch über Sets hinweg.

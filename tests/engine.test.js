@@ -510,3 +510,104 @@ test('Computer spielt alle Partyspiele bis zum Ende', () => {
   for (const [mode, cfg] of [['killer', { seed: 1, lives: 3, hit: 'D' }], ['killer', { seed: 2, lives: 5, hit: 'A' }], ['shanghai', { rounds: 7 }], ['halve', { start: 40 }]])
     for (let i = 0; i < 5; i++) assert.equal(Bot.playOut({ mode, cfg: { ...cfg, seed: i }, players: [7, 6, 8, 'auto'].map((bot, k) => ({ id: 'b' + k, bot, prior: 70 })), visits: [] }, rand).over, true, mode);
 });
+
+/* ---------- Mickey Mouse, Tic-Tac-Toe ---------- */
+
+test('Mickey Mouse: Zahl zuerst, dann Doppel und Triple, ohne Punkte gewinnt, wer zuerst alles zu hat', () => {
+  const cfg = { low: 12, points: false };
+  assert.deepEqual(E.mickeyFields(cfg), [20, 19, 18, 17, 16, 15, 14, 13, 12, 'D', 'T', 25]);
+  let S = party('mickey', cfg, 2, [['T20', 'D20', 'T5']]);
+  assert.deepEqual([S.p[0].marks[20], S.p[0].marks.D, S.p[0].marks.T, S.p[0].pts], [3, 1, 1, 0]);
+  S = party('mickey', cfg, 2, [['D19', 'D19', 'S3']]);                     // zweites Doppel schließt die 19, der Rest verfällt
+  assert.deepEqual([S.p[0].marks[19], S.p[0].marks.D], [3, 0]);
+  const m = ['M', 'M', 'M'], close = [['T20', 'T19', 'T18'], m, ['T17', 'T16', 'T15'], m, ['T14', 'T13', 'T12'], m, ['D1', 'D2', 'D3'], m, ['T1', 'T2', 'T3'], m, ['D25', 'S25']];
+  S = party('mickey', cfg, 2, close);
+  assert.equal(S.over, true); assert.equal(S.winner, 0); assert.equal(S.p[0].darts, 17); assert.equal(E.stats(S)[0].marks, 36);
+});
+
+test('Mickey Mouse mit Punkten: geschlossene Felder bringen Punkte, Sieg erst bei Punktgleichstand oder Führung', () => {
+  const cfg = { low: 15, points: true };
+  let S = party('mickey', cfg, 2, [['T20', 'S20', 'M']]); assert.equal(S.p[0].pts, 20);
+  S = party('mickey', cfg, 2, [['T20', 'M', 'M'], ['T20', 'M', 'M'], ['S20', 'M', 'M']]); assert.equal(S.p[0].pts, 0);          // alle zu
+  S = party('mickey', cfg, 2, [['D1', 'D1', 'D1'], ['M', 'M', 'M'], ['D7', 'M', 'M']]); assert.equal(S.p[0].pts, 14);           // Doppel zu: zählt seinen Wert
+  const m = ['M', 'M', 'M'];
+  S = party('mickey', cfg, 2, [m, ['T20', 'S20', 'M'], ['T20', 'T19', 'T18'], m, ['T17', 'T16', 'T15'], m, ['D1', 'D2', 'D3'], m, ['T1', 'T2', 'T3'], m, ['D25', 'S25', 'M']]);
+  assert.equal(S.over, false);                                             // alles zu, aber 20 Punkte zurück
+});
+
+test('Tic-Tac-Toe: Feld gehört dem, der es zuerst schafft, drei in einer Reihe gewinnen', () => {
+  const cfg = { seed: 4, need: 3, hit: 'A' }, g = E.tttGrid(4), t = i => 'T' + g[i], s = i => 'S' + g[i];
+  assert.equal(new Set(g).size, 9); assert.equal(g[4], 25); assert.deepEqual(g, E.tttGrid(4));
+  let S = party('ttt', cfg, 2, [[s(0), s(0), t(1)], [t(0), 'D' + g[2], 'M'], [s(0), 'M', 'M']]);
+  assert.deepEqual(S.own, [1, 0, null, null, null, null, null, null, null]); assert.equal(S.p[0].marks[0], 2); assert.equal(S.p[1].marks[2], 2);
+  S = party('ttt', cfg, 2, [[t(0), t(1), t(2)]]);
+  assert.equal(S.over, true); assert.equal(S.winner, 0); assert.deepEqual(S.line, [0, 1, 2]);
+  S = party('ttt', { ...cfg, need: 2 }, 2, [['D25', 'M', 'M']]); assert.equal(S.own[4], 0);
+  S = party('ttt', { seed: 4, need: 1, hit: 'D' }, 2, [[t(0), s(1), 'D' + g[2]]]); assert.deepEqual(S.own.map(x => x === 0), [false, false, true, false, false, false, false, false, false]);
+  // 0 1 0 / 0 1 1 / 1 0 0: keine Reihe, fünf Felder gegen vier
+  S = party('ttt', { ...cfg, need: 1 }, 2, [[s(0), s(2), s(3)], [s(1), 'S25', s(5)], [s(7), s(8), 'M'], [s(6)]]);
+  assert.equal(S.over, true); assert.equal(S.line, null); assert.equal(S.winner, 0);
+});
+
+test('Computer spielt Mickey Mouse und Tic-Tac-Toe zu Ende', () => {
+  let seed = 11; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const [mode, cfg, n] of [['mickey', { low: 12, points: false }, 3], ['mickey', { low: 15, points: true }, 2], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2]])
+    for (let i = 1; i < 6; i++) assert.equal(Bot.playOut({ mode, cfg: { ...cfg, seed: i }, players: [7, 6, 8].slice(0, n).map((bot, k) => ({ id: 'b' + k, bot })), visits: [] }, rand).over, true, mode);
+});
+
+/* ---------- Wurfpositionen, Trefferbild ---------- */
+
+test('Wurfpositionen: gespeichert, durch Undo, Redo und Korrektur mitgeführt, ältere Spielstände bleiben lesbar', () => {
+  const g = E.newGame({ id: 'g', at: 0, mode: 'x01', cfg: CFG, players: [{ id: 'a' }] });
+  E.push(g, { k: 'd', c: 'S20', pos: [3, 120] }); E.push(g, { k: 'd', c: 'T20' }); assert.deepEqual(g.spots, [[3, 120], null]);
+  E.push(g, { k: 'd', c: 'S5', pos: [-30, 110] });
+  assert.deepEqual(g.visits, [{ x: ['S20', 'T20', 'S5'], at: [[3, 120], null, [-30, 110]] }]); assert.deepEqual(g.spots, []);
+  E.undo(g); assert.deepEqual([g.partial, g.spots], [['S20', 'T20'], [[3, 120], null]]);
+  E.redo(g); assert.equal(g.visits[0].at[2][0], -30);
+  E.push(g, E.planEdit(g, 0, { x: ['S1', 'S1', 'S1'], at: [[1, 1], [2, 2], [3, 3]] }).op); assert.equal(g.visits[0].at[0][0], 1);
+  E.undo(g); assert.equal(g.visits[0].at[0][0], 3);
+  E.push(g, { k: 'd', c: 'S1' }); E.push(g, { k: 'd', c: 'S1' }); E.push(g, { k: 'd', c: 'S1' }); assert.deepEqual(g.visits[1], { x: ['S1', 'S1', 'S1'] });
+  const old = { ...E.newGame({ id: 'o', at: 0, mode: 'x01', cfg: CFG, players: [{ id: 'a' }] }), partial: ['S20'], undo: [{ k: 'd', c: 'S20' }] }; delete old.spots;
+  E.push(old, { k: 'd', c: 'S5', pos: [1, 2] }); assert.deepEqual(old.spots, [null, [1, 2]]);
+  E.undo(old); E.undo(old); assert.deepEqual([old.partial, old.visits], [[], []]);
+});
+
+test('Trefferbild: Ziele und mittlere Abweichung', () => {
+  const at = (x, y) => [x, y], S = E.replay({ mode: 'x01', cfg: { ...CFG, legs: 1 }, players: [{ id: 'a' }], visits: [
+    { x: ['S5', 'T20', 'S1'], at: [at(-30, 100), at(-10, 103), at(28, 97)] }, { x: ['S3', 'S11', 'T20'], at: [at(-10, -100), at(-130, 0), null] }] });
+  const list = E.spots(S, 0);
+  assert.deepEqual(list.map(q => q.aim), ['T20', 'T20', 'T20', 'T19', null]);
+  const d = E.drift(list.filter(q => q.aim === 'T20'));
+  assert.equal(d.n, 3); assert.equal(d.hits, 1); assert.equal(d.x, -4); assert.equal(d.y, -3);
+  // Doppel in der eigenen Richtung: D11 liegt links, "außen" heißt also weiter links
+  const c = E.replay({ mode: 'x01', cfg: { ...CFG, start: 22, legs: 1 }, players: [{ id: 'a' }], visits: [{ x: ['M', 'M', 'D11'], at: [at(-176, 0), at(-166, 20), at(-166, 0)] }] });
+  const q = E.drift(E.spots(c, 0)); assert.equal(q.hits, 1); assert.ok(Math.abs(q.y - 10 / 3) < 1e-9 && Math.abs(q.x - 20 / 3) < 1e-9, JSON.stringify(q));
+});
+
+/* ---------- Dartabend ---------- */
+
+test('Plätze: Sieger zuerst, Gleichstand teilt sich den Platz, Killer nach Ausscheiden', () => {
+  const x = (n, visits, cfg = {}) => E.replay({ mode: 'x01', cfg: { ...CFG, start: 101, legs: 1, ...cfg }, players: [...Array(n)].map((_, i) => ({ id: 'p' + i, name: 'P' + i })), visits: visits.map(v => ({ x: v })) });
+  assert.deepEqual(E.places(x(4, [['T20', 'S1', 'M'], ['S20', 'M', 'M'], ['T20', 'M', 'M'], ['S20', 'M', 'M'], ['D20']])), [1, 3, 2, 3]);
+  const num = E.killerNumbers(5, 3).map(n => 'D' + n), m = ['M', 'M', 'M'];
+  assert.deepEqual(E.places(party('killer', { seed: 5, lives: 1, hit: 'D' }, 3, [[num[0], num[2], 'M'], m, [num[1]]])), [1, 2, 3]);
+  assert.deepEqual(E.places(party('score', { rounds: 1 }, 3, [['S20', 'M', 'M'], ['S20', 'M', 'M'], ['S5', 'M', 'M']])), [1, 1, 3]);
+});
+
+test('Abendtabelle: 3 Punkte je Sieg, 1 für Platz zwei ab drei Seiten, Teams, Computer und Auszeichnungen', () => {
+  const P = n => ({ id: n, name: n, color: '#fff' }), x01 = (players, visits, cfg = {}) => E.replay({ mode: 'x01', cfg: { ...CFG, start: 170, legs: 1, ...cfg }, players, visits: visits.map(v => ({ x: v })) }), m = ['M', 'M', 'M'];
+  const list = [
+    x01([P('A'), P('B')], [['T20', 'T20', 'D25']]),                                                   // A gewinnt
+    x01([P('A'), P('B'), P('C')], [m, ['T20', 'T20', 'D25']]),                                        // B gewinnt, A und C gleichauf Zweite
+    x01([{ id: 't1', name: 'A & C', members: [P('A'), P('C')] }, { id: 't2', name: 'B & D', members: [P('B'), P('D')] }], [m, m, ['T20', 'T20', 'D25']]),
+    x01([P('B'), { id: 'bot5', name: 'Computer', bot: 5 }], [['T20', 'T20', 'D25']]),                 // nur gegen den Computer: keine Punkte
+    E.replay({ mode: 'score', cfg: { rounds: 1 }, players: [P('D'), P('C')], visits: [{ x: ['T20', 'T20', 'T20'] }, { x: ['T20', 'T20', 'T20'] }] }),
+    x01([P('A'), P('B')], [m])                                                                         // nicht beendet
+  ];
+  const { rows, awards } = E.evening(list);
+  assert.deepEqual(rows.map(r => [r.name, r.points, r.won, r.games]), [['A', 7, 2, 3], ['C', 5, 1, 3], ['B', 3, 1, 3], ['D', 1, 0, 2]]);
+  assert.deepEqual(rows.map(r => r.place), [1, 2, 3, 4]);
+  assert.equal(awards.finish.value, 170); assert.deepEqual(awards.finish.who.map(r => r.name), ['A', 'C', 'B']);
+  assert.equal(awards.max.value, 1); assert.deepEqual(awards.max.who.map(r => r.name), ['C', 'D']); assert.equal(awards.wins.who[0].name, 'A'); assert.equal(awards.average, null);
+  assert.deepEqual(E.evening([]).rows, []);
+});
