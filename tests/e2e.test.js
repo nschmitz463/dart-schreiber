@@ -336,6 +336,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     assert.equal(await p.getAttribute('.slab.on', 'data-p'), '1');
     await p.evaluate(() => { location.hash = '#/einstellungen'; });
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('text=Alles exportieren')]);
+    assert.match(dl.suggestedFilename(), /^dart-scorer-\d{4}-\d\d-\d\d\.json$/);
     const file = await dl.path(), before = await p.evaluate(() => JSON.stringify([db.players, db.history, db.active]));
     await p.click('text=Alle Daten löschen'); await p.click('dialog button:text-is("Abbrechen")');
     assert.equal(await p.evaluate(() => db.history.length), 1);
@@ -346,7 +347,9 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.waitForSelector('text=Import fertig.');
     assert.equal(await p.evaluate(() => JSON.stringify([db.players, db.history, db.active])), before);
     await p.setInputFiles('input[type=file]', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
-    await p.waitForSelector('text=keine Exportdatei');
+    await p.waitForSelector('text=keine Exportdatei von Dart-Scorer');
+    assert.equal(await p.title(), 'Einstellungen | Dart-Scorer');
+    assert.equal(await p.evaluate(() => document.documentElement.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '').includes('Schreiber')), false);
     await p.done();
   });
 
@@ -515,6 +518,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
 
   add('Start in höchstens drei Klicks, Schnellstart in einem', async () => {
     const p = await open();
+    assert.equal(await p.title(), 'Dart-Scorer, der Punktezähler für Steeldart');
     await p.click('text=Schnellstart');
     await p.waitForSelector('#pad.keys');
     await p.click('[aria-label^="Zum Start"]');

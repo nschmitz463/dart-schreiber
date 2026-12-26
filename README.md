@@ -1,4 +1,4 @@
-# Schreiber
+# Dart-Scorer
 
 Punktezähler für Steeldart auf Handy, Tablet und PC. Alles steckt in einer einzigen HTML-Datei: kein Server, keine Anmeldung, keine Werbung, keine externen Bibliotheken. Spieler, Einstellungen und Ergebnisse bleiben im Browser des Geräts.
 

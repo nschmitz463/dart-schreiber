@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Schreiber, der Punktezähler für Steeldart</title>
+<title>Dart-Scorer, der Punktezähler für Steeldart</title>
 <meta name="description" content="Punktezähler für Steeldart: X01, Cricket, Training und Turnier. Offline, ohne Werbung, ohne Anmeldung.">
 <meta name="theme-color" content="#07100c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Schreiber">
+<meta name="apple-mobile-web-app-title" content="Dart-Scorer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%232ade6b'/%3E%3Cpath d='M8 24L22 10M10 8l14 14' stroke='%2304140a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 /* Archivo, SIL Open Font License 1.1, Copyright 2020 The Archivo Project Authors. Auf die benötigten Zeichen reduziert. */
@@ -853,7 +853,7 @@ dialog.sheet header { position: sticky; top: 0; z-index: 1; display: flex; justi
 <nav class="nav" aria-label="Hauptmenü"></nav>
 <main id="main" tabindex="-1" style="outline:0"></main>
 <div class="sr" id="live" role="status" aria-live="polite"></div>
-<noscript><p style="padding:20px">Schreiber braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</p></noscript>
+<noscript><p style="padding:20px">Dart-Scorer braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</p></noscript>
 
 <script id="engine">
 /* ============================================================================
@@ -1614,7 +1614,10 @@ const dartName = c => (c === 'M' ? '0' : c === 'D25' ? 'Bull' : c.replace(/^S/, 
 
 /* ---------- Speicher ---------- */
 
-const KEY = 'schreiber.';
+/** Name der App, wie er überall angezeigt wird */
+const BRAND = 'Dart-Scorer';
+/** Kennung des Speichers und der Exportdateien aus der Zeit, als die App "Schreiber" hieß. Nicht ändern, sonst fehlen vorhandene Daten. */
+const KEY = 'schreiber.', EXPORT_ID = 'schreiber';
 const COLORS = [['#4c9bff', 'Blau'], ['#f0872e', 'Orange'], ['#e9c031', 'Gelb'], ['#22b8b0', 'Türkis'], ['#9d86f5', 'Violett'], ['#e86fa5', 'Pink'], ['#f2ecdd', 'Sisal'], ['#b07a4f', 'Kork']];
 /** Wählbare Designs. Aussehen und Aufbau stehen im Stylesheet unter data-design. */
 const DESIGNS = { klassisch: 'Klassisch', duell: 'Duell', tv: 'Übertragung', geraet: 'Gerät' };
@@ -2435,8 +2438,6 @@ const clampInt = (v, min, max, def) => { const n = parseInt(v, 10); return Numbe
 
 /* ---------- Start ---------- */
 
-/** Name oben links auf der Startseite */
-const BRAND = 'Dart-Scorer';
 const logo = () => svg('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, svg('circle', { cx: 16, cy: 16, r: 15, fill: 'var(--green)' }), svg('path', { d: 'M8 24L22 10M10 8l14 14', stroke: 'var(--on-green)', 'stroke-width': 4, 'stroke-linecap': 'round' }));
 
 function setupFor(mode) {
@@ -2867,15 +2868,15 @@ function tourPage(id) {
 /* ---------- Einstellungen ---------- */
 
 function exportData() {
-  const data = { app: 'schreiber', version: 1, exported: new Date().toISOString(), settings: db.settings, players: db.players, history: db.history, tours: db.tours, setup: db.setup, active: db.active };
+  const data = { app: EXPORT_ID, version: 1, exported: new Date().toISOString(), settings: db.settings, players: db.players, history: db.history, tours: db.tours, setup: db.setup, active: db.active };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  const a = h('a', { href: url, download: 'schreiber-' + new Date().toISOString().slice(0, 10) + '.json' });
+  const a = h('a', { href: url, download: 'dart-scorer-' + new Date().toISOString().slice(0, 10) + '.json' });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 /** Prüft eine Exportdatei und wirft bei Unstimmigkeiten einen lesbaren Fehler. */
 function readExport(text) {
   let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei ist kein gültiges JSON.'); }
-  if (!d || d.app !== 'schreiber' || !Array.isArray(d.players) || !Array.isArray(d.history)) throw new Error('Das ist keine Exportdatei von Schreiber.');
+  if (!d || d.app !== EXPORT_ID || !Array.isArray(d.players) || !Array.isArray(d.history)) throw new Error('Das ist keine Exportdatei von ' + BRAND + '.');
   if (d.players.some(p => !p || typeof p.id !== 'string' || typeof p.name !== 'string')) throw new Error('Die Spielerliste in der Datei ist beschädigt.');
   const games = d.active ? [...d.history, d.active] : d.history;
   games.forEach((g, i) => { try { if (!MODE[g.mode] || !g.id) throw 0; Engine.stats(Engine.replay(g)); } catch { throw new Error(`Partie ${i + 1} in der Datei ist beschädigt.`); } });
@@ -2970,7 +2971,7 @@ function render() {
   main.replaceChildren(el);
   $('.nav').replaceChildren(...NAV.map(([href, icon, label]) => h('a', { href: '#' + href, 'aria-current': href === '/' + a || (href === '/' && ['neu', ''].includes(a)) || (href === '/statistik' && a === 'partie') ? 'page' : null }, ico(icon), label)));
   const title = { spiel: 'Spiel', statistik: 'Statistik', spieler: 'Spieler', turnier: 'Turnier', einstellungen: 'Einstellungen', partie: 'Partie', neu: 'Neues Spiel' }[a];
-  document.title = title ? title + ' | Schreiber' : 'Schreiber, der Punktezähler für Steeldart';
+  document.title = title ? title + ' | ' + BRAND : BRAND + ', der Punktezähler für Steeldart';
   if (a !== 'spiel') scrollTo(0, 0);
   if (inGame()) { paint(); scheduleBot(); } else applyTheme();
   keepAwake();
