@@ -19,7 +19,8 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **Computergegner** in zehn Stufen, Average etwa 20 bis 110
 - **Statistik** mit Verlauf, Vergleich und Historie, dazu Export und Import als JSON
 - **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
-- **Vier Designs** zur Auswahl, dazu TV-Modus und Ansagen
+- **Vier Designs** zur Auswahl, dazu TV-Modus
+- **Caller-Stimme** mit englischen Ansagen wie bei großen Turnieren und einer Show mit Licht, Konfetti und Publikum bei jeder 180
 
 ## Designs
 
@@ -74,6 +75,7 @@ Der Browser löscht die Daten mit, wenn die Websitedaten gelöscht werden. Unter
 | `engine` | Spielregeln und Statistik, ohne Zugriff auf die Oberfläche. Jeder Stand wird aus der Liste der Aufnahmen berechnet. |
 | `bot` | Computergegner: Zielwahl und Streuung je Dart |
 | `ui` | Oberfläche, Speicher, Ton |
+| `stimme` | Caller-Stimme und Publikum als kurze MP3, wird erst beim Spielen entpackt |
 
 Die Designs stehen im Stylesheet unter `data-design`, die Farben des klassischen Designs unter `data-palette`. Ihre Listen heißen im Block `ui` `DESIGNS` und `PALETTES`.
 
@@ -87,6 +89,12 @@ npm run e2e
 ```
 
 `npm test` prüft die Regeln und braucht nur Node ab Version 20. `npm run e2e` bedient die App in Chromium.
+
+## Stimme
+
+Unter **Optionen** stehen drei Stimmen zur Wahl: der Caller (Englisch, in der App enthalten) und die Stimme des Geräts auf Deutsch oder Englisch. Die 180 ruft immer der Caller. Ansagen und Effekte lassen sich getrennt abschalten, bei reduzierter Bewegung im Betriebssystem erscheint statt der Show ein ruhiges Bild.
+
+Caller und Publikum sind am Computer erzeugt, mit dem Sprachmodell [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-Lizenz 2.0) und eigener Nachbearbeitung. Es sind keine Aufnahmen und keine Nachahmung einer bestimmten Person.
 
 ## Schriften
 

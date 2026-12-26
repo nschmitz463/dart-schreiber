@@ -9,8 +9,8 @@ let browser;
 test.before(async () => { browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}); });
 test.after(async () => { await browser.close(); });
 
-async function open(width = 360, height = 640) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: 'de-DE', reducedMotion: 'reduce', hasTouch: width < 700 });
+async function open(width = 360, height = 640, motion = 'reduce') {
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'de-DE', reducedMotion: motion, hasTouch: width < 700 });
   const page = await context.newPage();
   page.setDefaultTimeout(4000);
   page.problems = [];
@@ -447,6 +447,61 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     assert.deepEqual(await now(), ['#ffd23f', true]);
     await p.click('.skin:has-text("Klassisch")');
     assert.deepEqual(await now(), ['#2a2c2d', true]);
+    await p.done();
+  });
+
+  add('180: Show im Takt, Antippen beendet sie ohne Wurf, läuft sonst von selbst aus', async () => {
+    const p = await open(390, 844, 'no-preference');
+    await p.start(['Nico', 'Lea'], { start: 1001 });
+    await p.throw('T20', 'T20', 'T20');
+    await p.waitForSelector('.fest');
+    assert.equal(await p.getAttribute('.fest', 'aria-label'), 'Nico wirft 180');
+    assert.equal((await p.textContent('.fest-num')), '180');
+    await p.waitForFunction(() => /^ONE HUNDRED ANDE?I*G?H?T?Y*!?$/.test(document.querySelector('.fest-word')?.textContent) && document.querySelector('.fest-word b').textContent.startsWith('EI'));
+    assert.equal(await p.evaluate(() => { const r = document.querySelector('.fest-word b').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), true);
+    await p.mouse.click(195, 700);
+    assert.equal(await p.locator('.fest').count(), 0);
+    assert.deepEqual(await p.evaluate(() => [db.active.visits.length, db.active.partial.length]), [1, 0]);
+    await p.throw('T20', 'T20', 'T20'); await p.waitForSelector('.fest');
+    await p.keyboard.press('Control+z');
+    assert.equal(await p.locator('.fest').count(), 0);
+    assert.equal(await p.big(1), '881');
+    await p.throw('T20'); await p.waitForSelector('.fest');
+    await p.waitForSelector('.fest', { state: 'detached', timeout: 8000 });
+    await p.evaluate(() => { db.settings.fx = false; });
+    await p.throw('T20', 'T20', 'T20');
+    assert.equal(await p.locator('.fest').count(), 0);
+    await p.done();
+  });
+
+  add('Caller: richtige Ansagen, für jede mögliche Punktzahl gibt es einen Clip', async () => {
+    const p = await open();
+    await p.evaluate(() => { window.calls = []; Sound.play = l => { calls.push(l.filter(x => typeof x === 'string').join(' ')); }; Sound.say = t => { calls.push('Gerät: ' + t); }; });
+    const heard = () => p.evaluate(() => calls.splice(0));
+    await p.start(['Nico', 'Lea'], { start: 501, legs: 1 });
+    await p.evaluate(() => { db.active.players[0].start = 161; gameState = null; paint(); });
+    await p.throw('20', '1', '20', 'T20', 'T20', 'T20');
+    assert.deepEqual(await heard(), ['41', 'v180 require 120']);
+    await p.throw('T20', 'T20');
+    assert.deepEqual(await heard(), ['bust']);
+    await p.throw('20', '20', '20');
+    assert.deepEqual(await heard(), ['60 require 120']);
+    await p.throw('T20', '20', 'D20'); await p.waitForSelector('.result');
+    assert.deepEqual(await heard(), ['120 match']);
+    await p.evaluate(() => { db.settings.voice = 'de'; });
+    await p.start(['Nico', 'Lea'], { start: 170 });
+    await p.throw('20', '20', '20');
+    assert.deepEqual(await heard(), ['Gerät: 60. Lea, Rest 170']);
+    const check = await p.evaluate(async () => {
+      const all = Object.values(Engine.DART).map(d => d.v), sums = new Set(all.flatMap(a => all.flatMap(b => all.map(c => a + b + c))));
+      Sound.unlock(); const one = await Sound.clip('140'), big = await Sound.clip('v180'), crowd = await Sound.clip('menge');
+      return { missing: [...sums].filter(n => n !== 180 && !Sound.clips[n]).concat(['bust', 'shot', 'match', 'require', 'done'].filter(n => !Sound.clips[n])), long: [one, big, crowd].map(b => b.duration > 1), stretched: big.duration > 3.8 };
+    });
+    assert.deepEqual(check, { missing: [], long: [true, true, true], stretched: true });
+    await p.evaluate(() => { localStorage.setItem('schreiber.settings', JSON.stringify({ caller: true, lang: 'de' })); location.hash = '#/einstellungen'; });
+    await p.reload();
+    assert.deepEqual(await p.evaluate(() => [db.settings.voice, 'lang' in db.settings]), ['caller', false]);
+    await p.click('text=180 ausprobieren'); await p.waitForSelector('.fest.still');
     await p.done();
   });
 
