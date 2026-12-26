@@ -401,6 +401,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     const p = await open();
     const design = () => p.evaluate(() => [document.documentElement.dataset.design, db.settings.design, getComputedStyle(document.body).fontFamily.split(',')[0]]);
     await p.click('.nav a:has-text("Optionen")');
+    await p.waitForSelector('.skin');
     assert.deepEqual(await p.locator('.skin').allTextContents().then(l => l.map(t => t.replace(/^[\d\sMaxLe]+/, ''))), ['Klassisch', 'Duell', 'Übertragung', 'Gerät']);
     assert.equal(await p.locator('text=Helligkeit').count(), 1);
     for (const [name, id, font] of [['Duell', 'duell', 'Gab'], ['Übertragung', 'tv', 'Tv'], ['Gerät', 'geraet', 'Albert']]) {
@@ -478,6 +479,8 @@ test('Oberfläche', { concurrency: 4 }, async t => {
       await p.start(['Max', 'Lea', 'Tom', 'Ida', 'Kim'], {}, 'cricket'); await p.throw('T20'); await wide('Cricket');
       assert.equal(await p.locator('.crick .nm').count(), 5);
       await p.click('[aria-label^="Zum Start"]');
+      assert.equal((await p.textContent(id === 'tv' ? '.slate-brand' : '.left > .brand')), 'Dart-Scorer');
+      if (id === 'geraet') assert.equal(new Set(await p.$$eval('.resume .scores .num', l => l.slice(0, 2).map(e => Math.round(e.getBoundingClientRect().top)))).size, 1);
       await p.click(id === 'duell' ? '.los' : id === 'tv' ? 'text=Match fortsetzen' : 'text=Spiel fortsetzen');
       await p.waitForSelector('#pad.cricket');
       await p.done();
