@@ -13,8 +13,8 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **X01** mit 301, 501, 701, 1001 oder freier Punktzahl, Straight/Double In, Straight/Double/Master Out, Legs und Sets, 1 bis 8 Spielern und Handicap
 - **Cricket** Standard und Cut-Throat
 - **Dartabend**: mehrere Spiele, eine gemeinsame Tabelle, Siegerehrung und ein Bild zum Teilen
-- **Partyspiele**: Killer, Shanghai, Halve-It, Tic-Tac-Toe, Mickey Mouse
-- **Teams 2 gegen 2** bei X01, Cricket, Tic-Tac-Toe und Mickey Mouse, mit Werten je Person
+- **Partyspiele**: Killer, Shanghai, Halve-It, Bingo, Tic-Tac-Toe, Mickey Mouse
+- **Teams 2 gegen 2** bei X01, Cricket, Bingo, Tic-Tac-Toe und Mickey Mouse, mit Werten je Person
 - **Training**: Around the Clock, Bob's 27, Checkout-Training, Score-Training
 - **Jeder Dart einzeln**, mit einem Regler umschaltbar: über Zahlen mit Doppel und Triple oder per Tipp auf die Dartscheibe
 - **Undo und Redo** ohne Grenze, auch über gewonnene Legs, und Korrektur früherer Aufnahmen
@@ -63,6 +63,7 @@ Die Aufnahme endet von selbst nach drei Darts, beim Check oder beim Bust. Ein fa
 - **Killer:** Jeder bekommt zufällig eine eigene Zahl. Wer sie trifft, ist Killer und nimmt den anderen Leben, indem er ihre Zahl trifft. Trifft ein Killer die eigene Zahl, verliert er selbst ein Leben. „Nur Doppel“ ist die klassische Fassung. Bei „Alle Felder“ nimmt Einfach ein Leben, Doppel zwei und Triple drei.
 - **Shanghai:** In Runde 1 zählt nur die 1, in Runde 2 die 2 und so weiter. Einfach, Doppel und Triple in einer Aufnahme gewinnen sofort.
 - **Halve-It:** Neun Runden auf 15, 16, ein Doppel, 17, 18, ein Triple, 19, 20 und Bull. Ohne Treffer halbiert sich der Stand, halbe Punkte werden aufgerundet.
+- **Bingo:** Jeder hat eine eigene Karte mit ausgelosten Zahlen, 3 × 3, 4 × 4 oder 5 × 5. Gestempelt wird nur, was man selbst trifft. Wer zuerst eine Reihe, Spalte oder Diagonale voll hat, gewinnt, wahlweise erst mit voller Karte. Auf Wunsch verlangen einige Felder genau ein Doppel oder Triple. Alle Karten sind gleich zusammengesetzt.
 - **Tic-Tac-Toe:** Neun Felder mit ausgelosten Zahlen, in der Mitte Bull. Wer eine Zahl zuerst oft genug trifft (1-, 2- oder 3-mal), dem gehört das Feld. Doppel zählt als zwei Treffer, Triple als drei. Drei in einer Reihe gewinnen. Sind alle Felder vergeben, gewinnt, wer mehr hat. Zu zweit oder 2 gegen 2.
 - **Mickey Mouse:** 20 bis 15 oder 20 bis 12, dazu ein beliebiges Doppel, ein beliebiges Triple und Bull, jeweils dreimal. Ein Doppel oder Triple zählt zuerst für seine Zahl. Ist sie schon zu oder nicht im Spiel, gibt es eine Marke bei Doppel oder Triple. Wahlweise mit Punkten wie bei Cricket.
 

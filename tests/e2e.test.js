@@ -490,6 +490,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.throw('20', '20', '20');
     assert.deepEqual(await heard(), ['60 require 120']);
     await p.throw('T20', '20', 'D20'); await p.waitForSelector('.result');
+    await p.waitForSelector('.fest-win');                                           // der Clip mit der Punktzahl wird erst geladen
     assert.deepEqual(await heard(), ['120 match']);
     await p.evaluate(() => { db.settings.voice = 'de'; });
     await p.start(['Nico', 'Lea'], { start: 170 });
@@ -591,11 +592,11 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     const p = await open();
     for (const [w, h] of [[360, 640], [740, 360], [1280, 760], [1669, 1190]]) {
       await p.setViewportSize({ width: w, height: h });
-      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win', 'champ']) {
+      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win', 'champ', 'bingo']) {
         const out = await p.evaluate(async ([design, kind]) => {
           db.settings.design = design; applyTheme();
           const css = getComputedStyle(document.documentElement); await Promise.all(['--num', '--txt'].map(v => document.fonts.load('800 20px ' + css.getPropertyValue(v).split(',')[0])));
-          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10', others: [[2, 'Christopher Alexander', '12 Punkte'], [3, 'Lea', '9 Punkte']] }]]);
+          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10', card: Array(25).fill(true), line: [0, 1, 2, 3, 4], size: 5, others: [[2, 'Christopher Alexander', '12 Punkte'], [3, 'Lea', '9 Punkte']] }]]);
           document.querySelector('.fest').getAnimations({ subtree: true }).forEach(a => (isFinite(a.effect.getComputedTiming().endTime) ? a.finish() : a.cancel()));
           return [...document.querySelectorAll('.fest-in, .fest-in span, .fest-in b, .fest-in p, .fest-cup')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)).map(([e, r]) => `${e.className || e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
         }, [design, kind]);
@@ -689,6 +690,29 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.click('.pick:has-text("D")'); await p.click('text=Spiel starten'); assert.match(await p.textContent('.err'), /Schalte Teams ein/);
     await p.click('.switch:has-text("Teams")'); await p.click('button:text-is("Nur Doppel")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.grid.plain');
     assert.equal(await p.textContent('.trio u.now'), 'A');
+    await p.done();
+  });
+
+  add('Bingo: eigene Karte je Spieler, stempeln per Karte, Zahlen und Scheibe, Undo, Hinweis, Bingo-Show, Karten am Ende', async () => {
+    const p = await open(390, 844);
+    await p.click('a.item:has-text("Bingo")'); assert.equal(await p.locator('text=Einer Reihe').count(), 1);
+    await p.click('button:text-is("3 × 3")'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.card');
+    const [a, b] = await p.evaluate(() => live().cards); assert.notDeepEqual(a, b);
+    assert.deepEqual(await p.$$eval('#pad .cell', l => l.map(e => e.textContent)), a.map(f => (f === '25' ? 'Bull' : f)));        // Tasten zeigen die eigene Karte
+    const cell = i => p.click(`#pad .cell >> nth=${i}`), left = () => p.$$eval('.bc header span', l => l.map(e => e.textContent));
+    await cell(0); await p.click('.regler [data-v="board"]'); await p.tap('T' + a[1]);                                             // Triple zählt auch
+    assert.deepEqual(await left(), ['noch 1', 'noch 3']); assert.equal(await p.locator('.bc.on .hit').count(), 2);
+    await p.click('.gtop [aria-label="Rückgängig"]'); assert.deepEqual(await left(), ['noch 2', 'noch 3']);
+    await p.click('.regler [data-v="keys"]'); await cell(1); await p.throw('Daneben');
+    assert.match(await p.textContent('.toast'), new RegExp(`braucht nur noch die ${a[2]} zum Bingo`));
+    assert.deepEqual(await p.$$eval('#pad .cell', l => l.map(e => e.textContent)), b.map(f => (f === '25' ? 'Bull' : f)));         // jetzt die Karte der zweiten Person
+    await cell(4); await p.throw('Rest daneben'); assert.equal(await p.locator('.bc >> nth=1 >> .hit').count(), 1);
+    await p.keyboard.type(a[2]); await p.keyboard.press('Enter');
+    await p.waitForSelector('.fest-bingo'); assert.match(await p.getAttribute('.fest', 'aria-label'), /hat Bingo/); await p.click('.fest');
+    await p.waitForSelector('.final-cards'); assert.equal(await p.locator('.final-cards .bc').count(), 2); assert.equal(await p.locator('.final-cards .line').count(), 3);
+    assert.match(await p.textContent('.page'), /Schnellstes Bingo4 Darts/);
+    await p.click('text=Revanche'); await p.waitForSelector('#pad.card'); assert.notDeepEqual(await p.evaluate(() => live().cards[0]), a);   // neue Karten
+    await p.start(['Nico'], { size: 3 }, 'bingo'); for (const i of [0, 4, 8]) await cell(i); await p.waitForSelector('.result h1:text-is("Bingo!")');
     await p.done();
   });
 
@@ -827,7 +851,7 @@ test('Oberfläche', { concurrency: 4 }, async t => {
 
   add('Partyspiele passen in jedem Design auf 360 px', async () => {
     const p = await open();
-    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2], ['mickey', { low: 12, points: true }, 4], ['mickey', { low: 15, points: false }, 8]]) {
+    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2], ['mickey', { low: 12, points: true }, 4], ['mickey', { low: 15, points: false }, 8], ['bingo', { size: 5, mix: true }, 2], ['bingo', { size: 5, goal: 'full' }, 5], ['bingo', { size: 4 }, 8], ['bingo', { size: 3 }, 1]]) {
       await p.evaluate(d => { db.settings.design = d; applyTheme(); }, design);
       await p.start(['Maximilian', 'Lea', 'Christopher', 'Tom', 'Ida', 'Jo', 'Kim', 'Ben'].slice(0, n), cfg, mode); await p.waitForTimeout(40);
       const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, over: Math.max(0, Math.round(document.querySelector('#pad').getBoundingClientRect().bottom - innerHeight)), low: [...document.querySelectorAll('#pad .key')].filter(k => k.getBoundingClientRect().height < 48).length }));

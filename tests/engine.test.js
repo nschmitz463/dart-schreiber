@@ -611,3 +611,48 @@ test('Abendtabelle: 3 Punkte je Sieg, 1 für Platz zwei ab drei Seiten, Teams, C
   assert.equal(awards.max.value, 1); assert.deepEqual(awards.max.who.map(r => r.name), ['C', 'D']); assert.equal(awards.wins.who[0].name, 'A'); assert.equal(awards.average, null);
   assert.deepEqual(E.evening([]).rows, []);
 });
+
+/* ---------- Bingo ---------- */
+
+test('Bingo: eigene Karte je Spieler, gleich aufgebaut, bei gleicher Saat immer dieselbe', () => {
+  for (const size of [3, 4, 5]) for (const mix of [false, true]) {
+    const kinds = new Set(), seen = new Set();
+    for (let seed = 1; seed < 30; seed++) for (let i = 0; i < 8; i++) {
+      const c = E.bingoCard(seed, i, { size, mix }); assert.deepEqual(c, E.bingoCard(seed, i, { size, mix }));
+      assert.equal(c.length, size * size); assert.equal(new Set(c).size, size * size, 'kein Feld doppelt: ' + c);
+      assert.equal(c.filter(f => f === '25').length, 1); assert.equal(c.includes('*'), size === 5);
+      if (size === 5) assert.equal(c[12], '*'); if (size === 3) assert.equal(c[4], '25');
+      kinds.add([c.filter(f => f[0] === 'D').length, c.filter(f => f[0] === 'T').length].join()); seen.add(c.join());
+    }
+    assert.deepEqual([...kinds], [{ 3: ['0,0', '2,1'], 4: ['0,0', '3,2'], 5: ['3,0', '6,3'] }[size][+mix]]);   // für alle gleich schwer
+    assert.equal(seen.size, 29 * 8);
+  }
+});
+
+test('Bingo: jeder Treffer stempelt nur die eigene Karte, Reihe, Spalte oder Diagonale gewinnt', () => {
+  const cfg = { seed: 3, size: 3, goal: 'line', mix: false }, [a, b] = [0, 1].map(i => E.bingoCard(3, i, cfg)), m = ['M', 'M', 'M'];
+  let S = party('bingo', cfg, 2, [['T' + a[0], 'S' + a[0], 'M']]);
+  assert.deepEqual([S.p[0].score, S.p[0].left, S.p[1].score, S.active], [1, 2, 0, 1]);
+  S = party('bingo', cfg, 2, [['S' + a[0], 'S25', 'D' + a[8]]]);
+  assert.equal(S.over, true); assert.equal(S.winner, 0); assert.deepEqual(S.p[0].line, [0, 4, 8]); assert.equal(E.stats(S)[0].best.darts, 3);
+  S = party('bingo', cfg, 2, [m, ['S' + b[2], 'S' + b[5], 'M'], m, ['S' + b[8]]]);
+  assert.equal(S.winner, 1); assert.equal(S.rows.at(-1).x.length, 1); assert.deepEqual(E.places(S), [2, 1]);
+  S = party('bingo', { ...cfg, goal: 'full' }, 1, [a.slice(0, 3), a.slice(3, 6), a.slice(6)].map(r => r.map(f => 'S' + f)));
+  assert.equal(S.over, true); assert.equal(S.rows.length, 3); assert.equal(S.p[0].line, null);
+});
+
+test('Bingo mit Doppel und Triple: genau das Feld zählt, 5 × 5 hat eine freie Mitte', () => {
+  const cfg = { seed: 8, size: 5, goal: 'line', mix: true }, c = E.bingoCard(8, 0, cfg), d = c.find(f => f[0] === 'D'), t = c.find(f => f[0] === 'T');
+  let S = party('bingo', cfg, 1); assert.equal(S.p[0].score, 1); assert.equal(S.p[0].left, 4);
+  S = party('bingo', cfg, 1, [['S' + t.slice(1), 'M', 'M']]); assert.equal(S.p[0].hit[c.indexOf(t)], false);
+  S = party('bingo', cfg, 1, [[d, t, 'M']]); assert.deepEqual([S.p[0].hit[c.indexOf(d)], S.p[0].hit[c.indexOf(t)]], [true, true]);
+});
+
+test('Computer spielt Bingo zu Ende', () => {
+  let seed = 21; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, darts = {};
+  for (const size of [3, 4, 5]) for (const goal of ['line', 'full']) for (const mix of [false, true]) for (let i = 1; i < 4; i++) {
+    const S = Bot.playOut({ mode: 'bingo', cfg: { size, goal, mix, seed: i }, players: [6, 5].map((bot, k) => ({ id: 'b' + k, bot })), visits: [] }, rand);
+    assert.equal(S.over, true); (darts[[size, goal, mix]] ||= []).push(S.rows.length / 2);
+  }
+  for (const k in darts) assert.ok(Math.max(...darts[k]) < 80, k + ' dauert zu lange: ' + darts[k]);
+});
