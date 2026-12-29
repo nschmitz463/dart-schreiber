@@ -918,9 +918,68 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.done();
   });
 
+  add('Schnapszahl: Hinweise, Show, Aufgabe vergeben, Undo, dreimal daneben, eigene Aufgaben, Zusammenfassung', async () => {
+    const p = await open(390, 844), box = () => p.waitForSelector('dialog.gift-box'), task = () => p.textContent('.gift'), stand = () => p.evaluate(() => live().p.map(q => [q.score, q.got]));
+    await p.click('a.item:has-text("Schnapszahl")'); await p.click('button:text-is("Eigene")'); await p.click('text=Spiel starten');
+    assert.match(await p.textContent('.err'), /mindestens eine eigene Aufgabe/); await p.fill('textarea', '  Hampelmann\n\nLied summen \n'); await p.click('text=Spiel starten'); await p.waitForSelector('#pad.keys');
+    assert.deepEqual(await p.evaluate(() => live().cfg.own), ['Hampelmann', 'Lied summen']);
+    await p.throw('20', '5'); assert.deepEqual((await p.darts())[2], '>8'); assert.match(await p.textContent('#darts'), /macht 33/); assert.match(await p.textContent('.slab.on .sub'), /33 mit 8, 44 mit 19/);
+    assert.deepEqual(await p.$$eval('#pad .want', l => l.map(e => e.textContent)), ['8', '19']); await p.click('#pad [data-mul="2"]'); assert.deepEqual(await p.$$eval('#pad .want', l => l.map(e => e.textContent)), ['D4', 'D15']); await p.click('#pad [data-mul="2"]');
+    await p.throw('8'); await p.waitForSelector('.fest-schnaps'); assert.match(await p.getAttribute('.fest', 'aria-label'), /33, eine Schnapszahl/); assert.equal(await p.locator('dialog').count(), 0); await p.click('.fest');
+    await box(); const first = await task(); assert.ok(['Hampelmann', 'Lied summen'].includes(first)); await p.click('text=Andere Aufgabe'); assert.notEqual(await task(), first);
+    await p.click('text=Alles klar'); assert.deepEqual(await stand(), [[1, 0], [0, 1]]);                                    // zu zweit bekommt sie die andere Person
+    await p.click('.gtop [aria-label="Rückgängig"]'); assert.deepEqual(await stand(), [[0, 0], [0, 0]]); assert.deepEqual((await p.darts()).slice(0, 2), ['20', '5']);
+    await p.click('.gtop [aria-label="Wiederholen"]'); assert.deepEqual(await stand(), [[1, 0], [0, 1]]);
+    // Zu viert wählt man aus, wer sie bekommt. Der Computer bekommt keine und wartet, bis das Fenster zu ist.
+    await p.evaluate(() => { db.settings.fx = false; db.settings.tempo = 'off'; }); await p.start(['Nico', 'Lea', 'Tom', 4], { goal: 5, tasks: 'mix' }, 'schnaps');
+    await p.throw('20', '5', '8'); await box(); assert.deepEqual(await p.$$eval('.gift-to button', l => l.map(e => e.textContent)), ['Lea', 'Tom']); await p.click('.gift-to >> text=Tom'); await p.waitForSelector('.toast:has-text("geht an Tom")');
+    await p.throw('1', '1', '1', 'Daneben', 'Daneben', 'Daneben'); await box(); assert.match(await p.textContent('dialog'), /Tom bekommt selbst/); await p.waitForTimeout(150); assert.equal(await p.evaluate(() => live().rows.length), 3);
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => live().rows.length >= 4); assert.equal(await p.evaluate(() => live().rows[2].gift.to), 2);
+    // Ohne Aufgaben gibt es kein Fenster. 111 zählt doppelt und gewinnt hier sofort.
+    await p.evaluate(() => { db.settings.fx = true; }); await p.start(['Nico', 'Lea'], { goal: 3, tasks: 'off' }, 'schnaps');
+    await p.throw('20', '5', '8'); await p.waitForSelector('.fest'); await p.click('.fest'); assert.equal(await p.locator('dialog').count(), 0); await p.throw('Daneben', 'Daneben', 'Daneben'); assert.equal(await p.locator('dialog').count(), 0);
+    await p.throw('T20', '11', 'D20'); await p.waitForSelector('.fest-schnaps'); await p.click('.fest'); await p.waitForSelector('.fest-win'); await p.click('.fest'); await p.waitForSelector('.result h1:text-is("Nico gewinnt")');
+    assert.equal(await p.evaluate(() => db.history.at(-1).cfg.own), undefined); assert.equal(await p.locator('.gifts').count(), 0);
+    await p.start(['Nico', 'Lea'], { goal: 2, tasks: 'mix' }, 'schnaps'); await p.throw('20', '5', '8'); await p.waitForSelector('.fest'); await p.click('.fest'); await box(); const given = await task(); await p.click('text=Alles klar');
+    await p.throw('1', '1', '1', '20', '5', '8'); await p.waitForSelector('.result'); await p.evaluate(() => endShow(true)); assert.match(await p.textContent('.gifts'), new RegExp('33Nico an Lea' + given));
+    await p.done();
+  });
+
+  add('Trainingsplan: von der Startseite bis zum Ergebnis, Vergleich, neuer Plan, Tage in Folge', async () => {
+    const p = await open(390, 844), codes = () => p.$$eval('.steps .num', l => l.map(e => e.textContent));
+    await p.evaluate(() => { db.players[0].name = 'Nico'; save('players'); render(); });
+    assert.match(await p.textContent('.plan-card'), /Nico: Heute D20, D16 und D8, etwa 10 Minuten/);
+    await p.click('.plan-card'); await p.waitForSelector('.steps'); assert.deepEqual((await codes()).slice(0, 4), ['T20', 'D20', 'D16', 'D8']); assert.match(await p.textContent('.progress, .form-cols'), /Nach deinem ersten Training/);
+    await p.click('button:text-is("5 Minuten")'); const plan = await codes(); assert.equal(plan.length, 4); await p.reload(); await p.evaluate(() => { location.hash = '#/training'; }); await p.waitForSelector('.steps'); assert.deepEqual(await codes(), plan);   // bleibt am selben Tag gleich
+    await p.click('text=Training starten'); await p.waitForSelector('#pad.keys'); assert.equal(await p.textContent('.wins'), 'Teil 1/4'); assert.deepEqual(await p.darts(), ['>T20', '>T20', '>T20']);
+    for (let i = 0; i < 3; i++) await p.throw('20', '20', '20');
+    await p.waitForSelector('#pad.two'); await p.waitForSelector('.toast:has-text("Weiter mit D20, 9 Darts")'); assert.equal(await p.big(0), 'D20');
+    await p.throw('Treffer', 'Daneben', 'Treffer'); assert.match(await p.textContent('.facts'), /Treffer2Darts3 von 9Quote66 %|Treffer2Darts3 von 9Quote67 %/);
+    await p.click('.regler [data-v="board"]'); await p.tap('D20'); await p.click('.regler [data-v="keys"]'); await p.throw('Rest daneben', 'Rest daneben');
+    // Unterbrechen und fortsetzen
+    await p.click('[aria-label^="Zum Start"]'); await p.waitForSelector('.resume'); await p.click('.plan-card'); await p.click('text=Training fortsetzen'); assert.equal(await p.big(0), 'D16');
+    await p.throw('Rest daneben', 'Rest daneben', 'Rest daneben'); await p.waitForSelector('#pad.keys');
+    const rest = await p.evaluate(() => planTask(live()).rest); assert.equal(await p.big(0), String(rest));
+    await p.evaluate(() => { while (db.active && !db.active.end) { const C = ctx(); throwDart(visitModel(C.S, C.partial).aims[0]); } });
+    await p.waitForSelector('.result h1:text-is("Training geschafft")'); const text = await p.textContent('.steps');
+    assert.match(text, /T20Einwerfen180 Punkte mit 9 Darts60,0zum ersten Mal/); assert.match(text, /D20Doppel 203 von 9 getroffen33 %/); assert.match(text, /3 von 3 geschafft100 %/);
+    await p.click('text=Zum Trainingsplan'); await p.waitForSelector('.plan-done'); assert.notDeepEqual(await codes(), plan); assert.equal(await p.locator('.cal .on').count(), 1); assert.match(await p.textContent('.progress'), /Noch 3 Trainings/);
+    await p.evaluate(() => { location.hash = '#/'; }); await p.waitForSelector('.plan-card .done'); assert.match(await p.textContent('.plan-card'), /Heute erledigt/);
+    // Frühere Tage dazu: Serie und Vergleich mit dem Anfang
+    await p.evaluate(() => { const g = db.history.at(-1); [1, 2, 4, 5].forEach(d => { const x = JSON.parse(JSON.stringify(g)); x.id += d; x.at -= d * 864e5; if (d > 3) x.visits.slice(3, 9).forEach(v => { v.x = ['M', 'M', 'M']; }); db.history.push(x); }); save('history'); location.hash = '#/training'; });
+    await p.waitForSelector('h2:text-is("3 Tage in Folge")'); assert.equal(await p.locator('.cal .on').count(), 5); assert.match(await p.textContent('.plan-kpis'), /Doppel16 %▲ am Anfang 0 %|Doppel17 %▲ am Anfang 0 %/); assert.match(await p.textContent('.dbl-steps'), /D20zuerst 0 %, zuletzt 33 %5 Mal/);
+    await p.click('.seg button:text-is("Punkte")'); await p.waitForSelector('.progress h3:text-is("Punkte je Aufnahme")');
+    // Die zweite Person hat ihren eigenen Plan, die Statistik kennt den Modus, der alte Weg führt hierher
+    await p.click('.pick:has-text("Spieler 2")'); assert.equal(await p.locator('.cal').count(), 0); assert.equal(await p.evaluate(() => db.setup.last), undefined);
+    await p.evaluate(() => { filter.player = db.players[0].id; filter.mode = 'plan'; location.hash = '#/statistik'; }); await p.waitForSelector('.dbl'); assert.match(await p.textContent('.page'), /Doppelquote/);
+    await p.evaluate(() => { location.hash = '#/neu/plan'; }); await p.waitForSelector('.steps'); assert.equal(await p.evaluate(() => location.hash), '#/training');
+    await p.done();
+  });
+
   add('Partyspiele passen in jedem Design auf 360 px', async () => {
     const p = await open();
-    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2], ['mickey', { low: 12, points: true }, 4], ['mickey', { low: 15, points: false }, 8], ['bingo', { size: 5, mix: true }, 2], ['bingo', { size: 5, goal: 'full' }, 5], ['bingo', { size: 4 }, 8], ['bingo', { size: 3 }, 1]]) {
+    for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const [mode, cfg, n] of [['killer', { hit: 'D', lives: 5 }, 8], ['killer', { hit: 'D', lives: 9 }, 4], ['killer', { hit: 'A', lives: 3 }, 3], ['shanghai', { rounds: 7 }, 2], ['halve', { start: 40 }, 5], ['ttt', { need: 3, hit: 'A' }, 2], ['ttt', { need: 1, hit: 'D' }, 2], ['mickey', { low: 12, points: true }, 4], ['mickey', { low: 15, points: false }, 8], ['bingo', { size: 5, mix: true }, 2], ['bingo', { size: 5, goal: 'full' }, 5], ['bingo', { size: 4 }, 8], ['bingo', { size: 3 }, 1], ['schnaps', { goal: 5, tasks: 'mix' }, 2], ['schnaps', { goal: 5, tasks: 'mix' }, 8],
+      ...['score', 'dbl', 'out'].map(k => ['plan', { min: 10, blocks: [{ k, f: 20, n: 2, list: [[110, 20], [98, 18]] }, { k: 'dbl', f: 18, n: 4 }] }, 1])]) {
       await p.evaluate(d => { db.settings.design = d; applyTheme(); }, design);
       await p.start(['Maximilian', 'Lea', 'Christopher', 'Tom', 'Ida', 'Jo', 'Kim', 'Ben'].slice(0, n), cfg, mode); await p.waitForTimeout(40);
       const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, over: Math.max(0, Math.round(document.querySelector('#pad').getBoundingClientRect().bottom - innerHeight)), low: [...document.querySelectorAll('#pad .key')].filter(k => k.getBoundingClientRect().height < 48).length }));

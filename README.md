@@ -13,8 +13,9 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **X01** mit 301, 501, 701, 1001 oder freier Punktzahl, Straight/Double In, Straight/Double/Master Out, Legs und Sets, 1 bis 8 Spielern und Handicap
 - **Cricket** Standard und Cut-Throat
 - **Dartabend**: mehrere Spiele, eine gemeinsame Tabelle, Siegerehrung und ein Bild zum Teilen
-- **Partyspiele**: Killer, Shanghai, Halve-It, Bingo, Tic-Tac-Toe, Mickey Mouse
+- **Partyspiele**: Killer, Shanghai, Halve-It, Bingo, Schnapszahl, Tic-Tac-Toe, Mickey Mouse
 - **Teams 2 gegen 2** bei X01, Cricket, Bingo, Tic-Tac-Toe und Mickey Mouse, mit Werten je Person
+- **Trainingsplan**: jeden Tag eine Übung aus den eigenen Werten, mit Vergleich, ob es besser wird
 - **Training**: Around the Clock, Bob's 27, Checkout-Training, Score-Training
 - **Jeder Dart einzeln**, mit einem Regler umschaltbar: über Zahlen mit Doppel und Triple oder per Tipp auf die Dartscheibe
 - **Undo und Redo** ohne Grenze, auch über gewonnene Legs, und Korrektur früherer Aufnahmen
@@ -65,8 +66,19 @@ Die Aufnahme endet von selbst nach drei Darts, beim Check oder beim Bust. Ein fa
 - **Shanghai:** In Runde 1 zählt nur die 1, in Runde 2 die 2 und so weiter. Einfach, Doppel und Triple in einer Aufnahme gewinnen sofort.
 - **Halve-It:** Neun Runden auf 15, 16, ein Doppel, 17, 18, ein Triple, 19, 20 und Bull. Ohne Treffer halbiert sich der Stand, halbe Punkte werden aufgerundet.
 - **Bingo:** Jeder hat eine eigene Karte mit ausgelosten Zahlen, 3 × 3, 4 × 4 oder 5 × 5. Gestempelt wird nur, was man selbst trifft. Wer zuerst eine Reihe, Spalte oder Diagonale voll hat, gewinnt, wahlweise erst mit voller Karte. Auf Wunsch verlangen einige Felder genau ein Doppel oder Triple. Alle Karten sind gleich zusammengesetzt.
+- **Schnapszahl:** Die drei Darts sollen zusammen 11, 22, 33 und so weiter bis 99 oder 111 ergeben. Der letzte Dart muss die Scheibe treffen. Dafür gibt es einen Punkt, für die 111 zwei, und man verteilt eine Aufgabe. Wer dreimal daneben wirft, bekommt selbst eine. Die Aufgaben kommen aus der App oder aus einer eigenen Liste, es geht auch ohne.
 - **Tic-Tac-Toe:** Neun Felder mit ausgelosten Zahlen, in der Mitte Bull. Wer eine Zahl zuerst oft genug trifft (1-, 2- oder 3-mal), dem gehört das Feld. Doppel zählt als zwei Treffer, Triple als drei. Drei in einer Reihe gewinnen. Sind alle Felder vergeben, gewinnt, wer mehr hat. Zu zweit oder 2 gegen 2.
 - **Mickey Mouse:** 20 bis 15 oder 20 bis 12, dazu ein beliebiges Doppel, ein beliebiges Triple und Bull, jeweils dreimal. Ein Doppel oder Triple zählt zuerst für seine Zahl. Ist sie schon zu oder nicht im Spiel, gibt es eine Marke bei Doppel oder Triple. Wahlweise mit Punkten wie bei Cricket.
+
+## Trainingsplan
+
+Die Karte **Trainingsplan** steht auf der Startseite. Der Plan gilt für einen Tag und eine Person, dauert etwa 5, 10 oder 20 Minuten und besteht aus drei Teilen:
+
+1. **Einwerfen:** Punkte sammeln auf die Triple 20. Ist über die Dartscheibe eingegeben worden, sagt ein Tipp, wohin die Darts im Schnitt abweichen.
+2. **Doppel:** zwei bis vier Doppel, auf die sich das Üben am meisten lohnt. Maßstab ist die Quote je Doppel aus den letzten 80 Spielen, wenige Würfe zählen dabei wenig. Übliche Doppel zum Auschecken haben Vorrang, was zuletzt dran war, rückt nach hinten.
+3. **Checkouts:** machbare Reste, die meist über die Doppel des Tages enden. Die Höhe richtet sich nach dem X01-Average. Wer in den letzten drei Trainings mindestens die Hälfte schafft, bekommt höhere, bei unter 10 % werden sie leichter.
+
+Ab vier Trainings vergleicht die Seite die letzten mit den ersten: Doppelquote, Punkte je Aufnahme und Checkouts. Würfe auf Doppel im Training zählen in der Statistik unter „Trainingsplan“, nicht unter X01.
 
 ## Dartabend
 

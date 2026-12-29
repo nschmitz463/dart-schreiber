@@ -656,3 +656,70 @@ test('Computer spielt Bingo zu Ende', () => {
   }
   for (const k in darts) assert.ok(Math.max(...darts[k]) < 80, k + ' dauert zu lange: ' + darts[k]);
 });
+
+/* ---------- Schnapszahl ---------- */
+
+test('Schnapszahl: 11 bis 99 und 111, 111 zählt doppelt, der letzte Dart muss treffen', () => {
+  const S = (goal, ...v) => party('schnaps', { goal }, 2, v), m = ['S1', 'M', 'S1'];
+  let s = S(3, ['S20', 'S5', 'S8']); assert.deepEqual([s.p[0].score, s.p[0].hits, s.rows[0].lucky, s.active], [1, 1, true, 1]);
+  assert.equal(S(3, ['S11', 'M', 'M']).p[0].score, 0); assert.equal(S(3, ['M', 'M', 'S11']).p[0].score, 1); assert.equal(S(3, ['M', 'M', 'M']).p[0].score, 0);
+  s = S(3, ['T20', 'T17', 'M'], ['T20', 'S20', 'S20']); assert.deepEqual(s.p.map(q => q.score), [0, 0]);
+  s = S(3, ['T20', 'S11', 'D20'], m, ['S20', 'S1', 'S1']); assert.deepEqual([s.p[0].score, s.over, s.winner], [3, true, 0]); assert.deepEqual(E.places(s), [1, 2]);
+  // Vorschläge für den letzten Dart ergeben immer eine Schnapszahl, einfache Felder zuerst
+  assert.deepEqual(E.schnapsAims(25), [['S8', 33], ['S19', 44], ['D15', 55]]); assert.deepEqual(E.schnapsAims(120), []);
+  for (let sum = 0; sum <= 110; sum++) { const a = E.schnapsAims(sum); assert.ok(a.length, 'Summe ' + sum); a.forEach(([c, goal]) => { assert.equal(sum + E.DART[c].v, goal); assert.ok(E.REPDIGIT.includes(goal)); }); }
+});
+
+test('Schnapszahl: Aufgaben hängen an der Aufnahme, Undo und Redo nehmen sie mit', () => {
+  const g = game({ goal: 5 }, 3, 'schnaps'), gift = { to: 2, task: 'Erzähl einen Witz' };
+  darts(g, 'S20', 'S5', 'S8'); E.push(g, { k: 'g', i: 0, gift, bot: 1 });
+  let S = E.replay(g); assert.deepEqual([S.p[2].got, S.rows[0].gift, S.active], [1, gift, 1]); assert.equal(E.stats(S)[2].got, 1);
+  E.undo(g); S = E.replay(g); assert.equal(S.rows.length, 0); assert.deepEqual(g.partial, ['S20', 'S5']); assert.equal(S.p[2].got, 0);
+  E.redo(g); S = E.replay(g); assert.deepEqual([S.p[2].got, S.p[0].score], [1, 1]);
+  assert.deepEqual(E.replay(JSON.parse(JSON.stringify(g))).rows[0].gift, gift);
+});
+
+test('Computer spielt Schnapszahl in vernünftiger Zeit zu Ende', () => {
+  let seed = 5; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const bot of [1, 5, 10]) for (let i = 0; i < 6; i++) { const S = Bot.playOut({ mode: 'schnaps', cfg: { goal: 5 }, players: [{ id: 'a', bot }, { id: 'b', bot }], visits: [] }, rand); assert.ok(S.over && S.rows.length < 160, `Stufe ${bot}: ${S.rows.length} Aufnahmen`); }
+});
+
+/* ---------- Trainingsplan ---------- */
+
+test('Trainingsplan: schwache Doppel zuerst, Umfang nach Dauer, gleiche Angaben ergeben denselben Plan', () => {
+  const dbl = { 20: [100, 20], 16: [80, 3], 8: [60, 14], 10: [50, 2], 18: [40, 9], 12: [40, 8], 4: [40, 9] }, f = p => p.blocks.filter(b => b.k === 'dbl').map(b => b.f);
+  const p = E.planFor({ dbl, average: 45, seed: 7 }); assert.deepEqual(p, E.planFor({ dbl, average: 45, seed: 7 }));
+  assert.deepEqual(f(p).slice(0, 2).sort((a, b) => a - b), [10, 16]); assert.equal(p.why.find(w => w.f === 16).weak, true);
+  for (const [min, visits] of [[5, 12], [10, 24], [20, 48]]) { const t = E.planTasks(E.planFor({ dbl, minutes: min, seed: 3 })); assert.equal(t.length, visits); assert.equal(t[0].k, 'score'); assert.equal(t.at(-1).k, 'out'); }
+  assert.equal(new Set(f(p)).size, 3);
+  // Was gestern dran war, rückt nach hinten, ein sehr schwaches Doppel darf trotzdem bleiben
+  const next = E.planFor({ dbl, average: 45, seed: 8, recent: [{ f: f(p), made: 2, tries: 6 }] }); assert.notDeepEqual(f(next).sort(), f(p).sort()); assert.ok(f(next).some(x => [10, 16].includes(x)));
+  // Ohne Daten die wichtigsten Doppel
+  assert.deepEqual(f(E.planFor({ seed: 1 })), [20, 16, 8]); assert.equal(E.planFor({}).usual, null);
+});
+
+test('Trainingsplan: Checkouts sind machbar, enden auf den Doppeln des Tages und passen sich an', () => {
+  const outs = p => p.blocks.at(-1).list;
+  for (const average of [null, 20, 40, 60, 75, 95]) for (let seed = 1; seed < 40; seed++) {
+    const p = E.planFor({ average, seed, minutes: [5, 10, 20][seed % 3] }), list = outs(p), days = p.blocks.filter(b => b.k === 'dbl').map(b => b.f);
+    assert.equal(list.length, p.blocks.at(-1).n); assert.equal(new Set(list.map(x => x[0])).size, list.length, 'keine Zahl doppelt');
+    for (const [r, f] of list) { assert.ok(E.canFinish(r, 3, 'D'), String(r)); assert.ok(days.includes(f)); }
+    assert.ok(list.filter(([r, f]) => E.suggest(r, 3, 'D', f).route.at(-1) === 'D' + f).length >= list.length * .6, `${average} ${seed} ${JSON.stringify(list)}`);
+  }
+  const level = (average, made, tries) => E.planFor({ average, recent: [{ f: [], made, tries }] }).level;
+  assert.deepEqual([level(45, 2, 12), level(45, 7, 12), level(45, 0, 12), level(45, 3, 3), level(20, 0, 12), level(95, 12, 12)], [1, 2, 0, 1, 0, 4]);
+  assert.ok(outs(E.planFor({ average: 20 })).every(x => x[0] <= 40)); assert.ok(outs(E.planFor({ average: 95 })).every(x => x[0] >= 81));
+});
+
+test('Trainingsplan: Ablauf, Werte je Teil, Doppelstatistik und Trefferbild', () => {
+  const cfg = { min: 5, blocks: [{ k: 'score', f: 20, n: 1 }, { k: 'dbl', f: 16, n: 2 }, { k: 'out', n: 2, list: [[32, 16], [60, 20]] }] }, v = [['T20', 'S20', 'S5'], ['D16', 'S16', 'D16'], ['M', 'M', 'D8'], ['S16', 'D8'], ['S20', 'S20', 'D10']];
+  const g = game({}, 1, 'plan'); g.cfg = cfg;
+  v.slice(0, 4).forEach(x => darts(g, ...x)); let S = E.replay(g); assert.equal(S.over, false); assert.equal(S.tasks[S.p[0].round].rest, 60); assert.equal(S.rows.length, 4, 'ein Check beendet die Aufnahme');
+  darts(g, ...v[4]); S = E.replay(g); assert.equal(S.over, true); assert.equal(S.winner, 0);
+  const t = E.stats(S)[0]; assert.deepEqual([t.sp, t.sn, t.hits, t.dd, t.made, t.tries, t.hf, t.score], [85, 1, 2, 6, 2, 2, 60, 4]);
+  assert.deepEqual(t.dbl[16], [7, 2]); assert.deepEqual(t.dbl[8], [1, 1]); assert.deepEqual(t.dbl[10], [1, 1]);
+  assert.deepEqual(E.planResult(S).map(b => [b.k, b.visits, b.darts, b.hits, b.points]), [['score', 1, 3, 0, 85], ['dbl', 2, 6, 2, 0], ['out', 2, 5, 2, 92]]);
+  const pos = (code, x, y) => ({ k: 'd', c: code, pos: [x, y] }), h = game({}, 1, 'plan'); h.cfg = cfg; ['T20', 'S20', 'S20'].forEach(c => E.push(h, pos(c, 4, 100))); E.push(h, pos('S16', 50, -120));
+  assert.deepEqual(E.spots(E.replay(h), 0).map(q => q.aim), ['T20', 'T20', 'T20']);
+  E.push(h, pos('M', 0, 0)); E.push(h, pos('M', 0, 0)); assert.equal(E.spots(E.replay(h), 0)[3].aim, 'D16');
+});
