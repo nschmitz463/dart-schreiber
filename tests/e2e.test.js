@@ -33,9 +33,9 @@ async function open(width = 360, height = 640, motion = 'reduce') {
   page.at = code => page.evaluate(c => { const m = document.querySelector('#pad > svg').getScreenCTM(), o = centerOf(c), r = new DOMPoint(o.x, o.y).matrixTransform(m); return [r.x, r.y]; }, code);
   page.tap = async code => page.mouse.click(...await page.at(code));
   page.darts = () => page.$$eval('#darts .dart', l => l.map(e => (e.classList.contains('hit') ? '' : e.classList.contains('aim') ? '>' : '_') + (e.querySelector('b')?.textContent || '')));
-  page.big = i => page.textContent(`.slab[data-p="${i}"] .big span`);
+  page.big = i => page.getAttribute(`.slab[data-p="${i}"] .big span`, 'data-v');   // der Endwert, auch während die Zahl noch läuft
   page.start = (players, cfg = {}, mode = 'x01') => page.evaluate(([players, cfg, mode]) => startGame({ mode, cfg: { ...MODE[mode].cfg, ...cfg },
-    players: players.map((n, i) => (typeof n === 'number' ? botPlayer(n) : { id: 'p' + (i + 1), name: n, color: COLORS[i][0], fav: 0 })) }), [players, cfg, mode]);
+    players: players.map((n, i) => (typeof n === 'number' ? botPlayer(n) : { id: 'p' + (i + 1), name: n, color: COLORS[i][0], fav: 0 })) }), [players, cfg, mode]).then(() => page.waitForFunction(() => inGame() && db.active));   // die Seite wechselt erst einen Moment später
   page.done = async () => { assert.deepEqual(page.problems, []); await context.close(); };
   return page;
 }
@@ -490,8 +490,8 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.throw('20', '20', '20');
     assert.deepEqual(await heard(), ['60 require 120']);
     await p.throw('T20', '20', 'D20'); await p.waitForSelector('.result');
-    await p.waitForSelector('.fest-win');                                           // der Clip mit der Punktzahl wird erst geladen
-    assert.deepEqual(await heard(), ['120 match']);
+    await p.waitForSelector('.fest-win');                                           // vorher läuft die Show für das hohe Finish
+    assert.deepEqual(await heard(), ['120', 'match']);
     await p.evaluate(() => { db.settings.voice = 'de'; });
     await p.start(['Nico', 'Lea'], { start: 170 });
     await p.throw('20', '20', '20');
@@ -588,15 +588,84 @@ test('Oberfläche', { concurrency: 4 }, async t => {
     await p.done();
   });
 
+  add('Kurze Effekte: Zahl läuft herunter, 140, Steppenläufer, Frühstück, Bust und Halbieren, ohne das Spiel aufzuhalten', async () => {
+    const p = await open(390, 844, 'no-preference'), n = sel => p.locator(sel).count(), settled = (i, v) => p.waitForFunction(([i, v]) => { const s = document.querySelector(`.slab[data-p="${i}"] .big span`); return s.textContent === v && !s.classList.contains('broken'); }, [i, v]);
+    await p.start(['Nico', 'Lea'], { start: 501 });
+    const mid = await p.evaluate(async () => { throwDart('T20'); const s = document.querySelector('.slab .big span'), seen = new Set(); for (let i = 0; i < 40 && s.textContent !== '441'; i++) { seen.add(+s.textContent); await new Promise(requestAnimationFrame); } return [...seen]; });
+    assert.ok(mid.some(v => v > 441 && v < 501), 'zählt über Zwischenwerte: ' + mid); await settled(0, '441');
+    await p.throw('T20', '20'); await p.waitForSelector('.slab[data-p="0"] .pop.strong:has-text("140")'); assert.equal(await n('.tumble, .brekkie'), 0);
+    await p.throw('Daneben', 'Daneben', 'Daneben'); await p.waitForSelector('.slabs > .tumble');
+    await p.throw('20', '5', '1'); await p.waitForSelector('.slab[data-p="0"] .brekkie:has-text("Bed and Breakfast")');         // die nächste Aufnahme geht sofort
+    await p.throw('T20', '20', '20'); await p.waitForSelector('.slab[data-p="1"] .pop:not(.strong):has-text("100")');
+    await p.start(['Nico', 'Lea'], { start: 101 }); await p.throw('T20', 'T20');
+    await p.waitForSelector('.slab[data-p="0"] .shards.crack'); assert.equal(await n('.shards.crack i'), 6); assert.equal(await p.big(0), '101');
+    await settled(0, '101'); assert.equal(await n('.shards'), 0);
+    await p.start(['Nico', 'Lea'], {}, 'halve'); await p.throw('Rest daneben');
+    await p.waitForSelector('.slab[data-p="0"] .shards.cut'); assert.equal(await p.textContent('.shards.cut i >> nth=0'), '40'); await settled(0, '20');
+    // Beide Schalter greifen
+    await p.evaluate(() => { db.settings.fun = false; }); await p.start(['Nico', 'Lea']); await p.throw('Daneben', 'Daneben', 'Daneben', '20', '5', '1', 'T20', '20', '20');
+    await p.waitForSelector('.pop'); assert.equal(await n('.tumble, .brekkie'), 0);
+    await p.evaluate(() => { db.settings.fx = false; }); await p.start(['Nico', 'Lea']);
+    assert.equal(await p.evaluate(() => { throwDart('T20'); return document.querySelector('.slab .big span').textContent; }), '441');
+    await p.throw('T20', '20'); await p.waitForTimeout(80); assert.equal(await n('.fx'), 0);
+    await p.done();
+    const q = await open(); await q.start(['Nico', 'Lea']); await q.throw('T20', 'T20', '20', 'Daneben', 'Daneben', 'Daneben'); await q.waitForTimeout(80);   // Gerät ohne Animationen
+    assert.equal(await q.locator('.fx').count(), 0); await q.done();
+  });
+
+  add('Matchdart: Tafel pulsiert nur, wenn der nächste Dart das Match entscheidet, Herzschlag auf Wunsch', async () => {
+    const p = await open(), on = () => p.locator('.slab.heart').count();
+    await p.evaluate(() => { window.beats = []; Sound.heart = on => { beats.push(!!on); }; });
+    const beat = () => p.evaluate(() => beats.at(-1));
+    await p.start(['Nico', 'Lea'], { start: 40, legs: 1 }); assert.equal(await on(), 1); assert.equal(await beat(), false);              // Ton ist zuerst aus
+    assert.match(await p.textContent('#darts'), /Match/);
+    await p.evaluate(() => { db.settings.heart = true; paint(); }); assert.equal(await beat(), true);
+    await p.throw('1'); assert.equal(await on(), 0); assert.equal(await beat(), false);
+    await p.throw('1'); assert.equal(await on(), 1); assert.equal(await beat(), true);
+    await p.evaluate(() => { location.hash = '#/'; }); await p.waitForSelector('.nav'); assert.equal(await beat(), false);
+    await p.start(['Nico', 'Lea'], { start: 40, legs: 2 }); assert.equal(await on(), 0); assert.match(await p.textContent('#darts'), /Check/);
+    await p.throw('D20'); await p.waitForSelector('.fest-leg'); await p.click('.fest'); assert.equal(await on(), 0);                  // Lea beginnt und braucht noch zwei Legs
+    await p.throw('Daneben', 'Daneben', 'Daneben'); assert.equal(await on(), 1);
+    await p.start(['Nico'], { start: 40, legs: 1 }); assert.equal(await on(), 0);                                                      // allein gibt es kein Match
+    await p.done();
+  });
+
+  add('Neue Shows: Leg, hohes Finish, Rekorde, Killer, Shanghai, mit dem richtigen Ruf', async () => {
+    const p = await open(); await p.evaluate(() => { window.calls = []; Sound.unlock(); Sound.play = l => { calls.push(l.filter(x => typeof x === 'string').join(' ')); }; });
+    const heard = () => p.evaluate(() => calls.splice(0)), label = () => p.getAttribute('.fest', 'aria-label'), next = () => p.click('.fest');
+    await p.start(['Nico', 'Lea'], { start: 100, legs: 3 });
+    await p.throw('20', '20', '20', 'Daneben', 'Daneben', 'Daneben', 'D20'); await p.waitForSelector('.fest-leg');
+    assert.equal(await label(), 'Leg für Nico'); assert.equal(await p.textContent('.fest-score'), 'Legs 1 : 0'); assert.equal((await heard()).at(-1), '40 shot');
+    await next(); assert.equal((await heard()).at(-1), 'require 100'); await p.waitForSelector('.toast:has-text("Leg für Nico mit 4 Darts")');
+    await p.throw('T20', 'D20'); await p.waitForSelector('.fest-high'); assert.equal(await label(), 'Lea checkt 100'); assert.equal(await p.locator('.badges').count(), 0);   // ohne frühere Spiele kein Rekord
+    assert.equal((await heard()).at(-1), '100'); await next(); assert.equal((await heard()).at(-1), 'shot require 100');
+    // Rekorde ab drei früheren Spielen
+    for (let i = 0; i < 3; i++) { await p.start(['Nico'], { start: 100, legs: 1 }); await p.throw('20', '20', '20', 'D20'); await p.waitForSelector('.result'); assert.equal(await p.locator('.fest').count(), 0); }
+    await p.start(['Nico'], { start: 100, legs: 1 }); await p.throw('10', '20', '20', 'Bull'); await p.waitForSelector('.fest-record');
+    assert.equal(await p.textContent('.badges'), 'Neuer RekordHöchstes Finish: 50, bisher 40'); assert.equal((await heard()).at(-1), '50 record'); await next();
+    await p.start(['Nico'], { start: 100, legs: 1 }); await p.throw('T20', 'D20'); await p.waitForSelector('.fest-high');
+    assert.equal(await p.textContent('.badges'), 'Neuer RekordHöchstes Finish: 100, bisher 50Neuer RekordBestes Leg: 2 Darts, bisher 4'); await next(); assert.equal(await p.locator('.fest').count(), 0);
+    await p.start(['Nico', 'Lea', 'Tom'], {}, 'killer'); await p.click('#pad .key:has-text("Eigene Zahl")'); assert.equal(await p.locator('.fest').count(), 0);
+    await p.throw('Rest daneben'); await p.waitForSelector('.fest-skull'); assert.equal(await label(), 'Nico ist jetzt Killer'); assert.equal((await heard()).at(-1), 'killer'); await next();
+    await p.waitForSelector('.toast:has-text("Nico ist jetzt Killer")');
+    await p.start(['Nico', 'Lea'], {}, 'shanghai'); await p.evaluate(() => { ['S1', 'D1', 'T1'].forEach(throwDart); }); await p.waitForSelector('.fest-shanghai');
+    assert.equal(await label(), 'Nico wirft einen Shanghai'); assert.equal((await heard()).at(-1), 'shanghai'); await next(); await p.waitForSelector('.fest-win'); assert.equal((await heard()).at(-1), 'match'); await next();
+    // Jede Show lässt sich in den Einstellungen ausprobieren
+    await p.evaluate(() => { location.hash = '#/einstellungen'; }); await p.waitForSelector('.tries');
+    const kinds = await p.evaluate(() => Object.keys(TRY)); assert.deepEqual(kinds.slice().sort(), await p.evaluate(() => Object.keys(SHOWS).sort()));
+    for (const k of kinds) { await p.click(`[data-k="try-${k}"]`); await p.waitForSelector('.fest-' + (k === '180' ? 'max' : k)); await next(); }
+    await p.done();
+  });
+
   add('Shows passen auf jeden Bildschirm, auch mit langem Namen', async () => {
     const p = await open();
     for (const [w, h] of [[360, 640], [740, 360], [1280, 760], [1669, 1190]]) {
       await p.setViewportSize({ width: w, height: h });
-      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'nine', 'win', 'champ', 'bingo']) {
+      for (const design of ['klassisch', 'duell', 'tv', 'geraet']) for (const kind of ['180', 'fish', 'high', 'nine', 'leg', 'win', 'record', 'skull', 'shanghai', 'row', 'champ', 'bingo']) {
         const out = await p.evaluate(async ([design, kind]) => {
           db.settings.design = design; applyTheme();
           const css = getComputedStyle(document.documentElement); await Promise.all(['--num', '--txt'].map(v => document.fonts.load('800 20px ' + css.getPropertyValue(v).split(',')[0])));
-          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10', card: Array(25).fill(true), line: [0, 1, 2, 3, 4], size: 5, others: [[2, 'Christopher Alexander', '12 Punkte'], [3, 'Lea', '9 Punkte']] }]]);
+          runShows([[kind, { name: 'Maximilian der Große', nick: 'Der unglaubliche Hammer' }, tintCss(TINTS['#4c9bff']), { score: '11 : 10', title: 'Leg für Maximilian der Große', value: 124, darts: ['T20', 'D16', 'D16'], records: [['Höchstes Finish', '124', '96'], ['Bestes Leg', '15 Darts', '18']], field: 20, own: [0, 1, null, 1, 0, null, null, 1, 0], grid: [20, 5, 12, 9, 25, 14, 11, 8, 16], card: Array(25).fill(true), line: [0, 1, 2, 3, 4], size: 5, others: [[2, 'Christopher Alexander', '12 Punkte'], [3, 'Lea', '9 Punkte']] }]]);
           document.querySelector('.fest').getAnimations({ subtree: true }).forEach(a => (isFinite(a.effect.getComputedTiming().endTime) ? a.finish() : a.cancel()));
           return [...document.querySelectorAll('.fest-in, .fest-in span, .fest-in b, .fest-in p, .fest-cup')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)).map(([e, r]) => `${e.className || e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
         }, [design, kind]);

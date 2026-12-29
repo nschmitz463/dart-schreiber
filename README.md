@@ -24,7 +24,8 @@ Wer die App auf dem Startbildschirm des Handys haben möchte, legt `index.html` 
 - **Statistik** mit Verlauf, Quote je Doppel, Trefferbild, Vergleich und Historie, dazu Export und Import als JSON
 - **Turnier** für 3 bis 16 Teilnehmer, K.-o. oder jeder gegen jeden
 - **Vier Designs** zur Auswahl, dazu TV-Modus
-- **Caller-Stimme** mit englischen Ansagen wie bei großen Turnieren und Shows bei 180, Big Fish (170 gecheckt), Neun-Darter und Matchgewinn
+- **Caller-Stimme** mit englischen Ansagen wie bei großen Turnieren und Shows bei 180, Big Fish (170 gecheckt), Neun-Darter, Finish ab 100, persönlichem Rekord, Leg- und Matchgewinn sowie in den Partyspielen
+- **Kurze Effekte auf der Anzeigetafel:** Punkte laufen herunter, 100 und 140 leuchten auf, ein Bust zerbricht, der Matchdart pulsiert, dazu Steppenläufer bei drei Fehlwürfen und Frühstück bei 26
 
 ## Designs
 
@@ -118,7 +119,7 @@ npm run e2e
 
 ## Stimme
 
-Unter **Optionen** stehen drei Stimmen zur Wahl: der Caller (Englisch, in der App enthalten) und die Stimme des Geräts auf Deutsch oder Englisch. Bei den Shows ruft immer der Caller. Ansagen und Effekte lassen sich getrennt abschalten. Sind im Betriebssystem Animationen abgeschaltet, erscheinen statt der Shows ruhige Bilder. Unter **Optionen** steht dann der Schalter „Animationen trotzdem zeigen“.
+Unter **Optionen** stehen drei Stimmen zur Wahl: der Caller (Englisch, in der App enthalten) und die Stimme des Geräts auf Deutsch oder Englisch. Bei den Shows ruft immer der Caller. Ansagen, Effekte und Spaßeffekte lassen sich getrennt abschalten, ein Herzschlag beim Matchdart lässt sich einschalten. Einen Rekord meldet die App ab drei früheren X01-Spielen: höchstes Finish oder bestes Leg mit derselben Startzahl. Sind im Betriebssystem Animationen abgeschaltet, erscheinen statt der Shows ruhige Bilder. Unter **Optionen** steht dann der Schalter „Animationen trotzdem zeigen“.
 
 Caller und Publikum sind am Computer erzeugt, mit dem Sprachmodell [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-Lizenz 2.0) und eigener Nachbearbeitung. Es sind keine Aufnahmen und keine Nachahmung einer bestimmten Person.
 
